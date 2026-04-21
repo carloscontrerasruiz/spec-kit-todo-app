@@ -11,7 +11,9 @@
     "npm": ">=10.0.0"
   },
   "scripts": {
-    "dev": "npm-run-all --parallel dev:backend dev:frontend",
+    "dev": "npm run dev:db && npm-run-all --parallel dev:backend dev:frontend",
+    "dev:db": "docker compose up -d --wait db",
+    "dev:db:down": "docker compose stop db",
     "dev:backend": "npm run dev --workspace apps/backend",
     "dev:frontend": "npm run dev --workspace apps/frontend",
     "build": "npm run build --workspaces --if-present",
