@@ -25,6 +25,7 @@ interface FakeRepoOptions {
   seed?: Todo[];
   failList?: boolean;
   failCreate?: boolean;
+  failUpdate?: boolean;
 }
 
 function createFakeRepo(options: FakeRepoOptions = {}): TodoRepository {
@@ -69,13 +70,22 @@ function createFakeRepo(options: FakeRepoOptions = {}): TodoRepository {
       store.unshift(todo);
       return todo;
     },
-    async update(id: string, _patch: UpdateTodoInput) {
-      void _patch;
+    async update(id: string, patch: UpdateTodoInput) {
+      if (options.failUpdate === true) {
+        throw new AppError("INTERNAL_ERROR", "boom");
+      }
       const idx = store.findIndex((t) => t.id === id);
       if (idx === -1) {
         throw new AppError("NOT_FOUND", "todo not found");
       }
-      return store[idx]!;
+      const current = store[idx]!;
+      const next: Todo = {
+        ...current,
+        ...(patch.completed !== undefined ? { completed: patch.completed } : {}),
+        ...(patch.dueDate !== undefined ? { dueDate: patch.dueDate } : {}),
+      };
+      store[idx] = next;
+      return next;
     },
     async remove(id: string) {
       const idx = store.findIndex((t) => t.id === id);
@@ -237,5 +247,101 @@ describe("POST /api/v1/todos", () => {
     expect(res.statusCode).toBe(400);
     const body = res.json() as { error: { code: string } };
     expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+});
+
+describe("PATCH /api/v1/todos/:id", () => {
+  let app: FastifyInstance;
+
+  const seedTodo: Todo = {
+    id: "00000000-0000-4000-8000-0000000000a1",
+    description: "Toggle me",
+    completed: false,
+    createdAt: "2026-04-21T10:00:00.000Z",
+    dueDate: null,
+  };
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("toggles completed=true and returns 200 with the updated Todo", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seedTodo.id}`,
+      payload: { completed: true },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as Todo;
+    expect(body.id).toBe(seedTodo.id);
+    expect(body.completed).toBe(true);
+    expect(body.description).toBe(seedTodo.description);
+    expect(body.dueDate).toBeNull();
+  });
+
+  it("toggles completed back to false and returns 200", async () => {
+    app = await build(
+      createFakeRepo({ seed: [{ ...seedTodo, completed: true }] }),
+    );
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seedTodo.id}`,
+      payload: { completed: false },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as Todo;
+    expect(body.completed).toBe(false);
+  });
+
+  it("returns 404 NOT_FOUND for an unknown id", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: "/api/v1/todos/00000000-0000-4000-8000-0000000000ff",
+      payload: { completed: true },
+    });
+    expect(res.statusCode).toBe(404);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("rejects an empty body {} with 400 VALIDATION_ERROR (minProperties)", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seedTodo.id}`,
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects unknown fields (additionalProperties=false) with 400 VALIDATION_ERROR", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seedTodo.id}`,
+      payload: { completed: true, bogus: "x" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects a non-boolean completed with 400 VALIDATION_ERROR on details.field=completed", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seedTodo.id}`,
+      payload: { completed: "yes" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as {
+      error: { code: string; details?: { field?: string } };
+    };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details?.field).toBe("completed");
   });
 });

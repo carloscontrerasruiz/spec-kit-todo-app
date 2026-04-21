@@ -116,3 +116,12 @@ export async function create(input: CreateTodoInput): Promise<Todo> {
     body: JSON.stringify({ description: input.description }),
   });
 }
+
+// T040 (US2): PATCH /api/v1/todos/:id with { completed }. US4 (T050) adds
+// setDueDate(id, dueDate) against the same endpoint.
+export async function toggle(id: string, completed: boolean): Promise<Todo> {
+  return request<Todo>(`/todos/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ completed }),
+  });
+}

@@ -89,13 +89,41 @@ export function createTodoRepository(pool: pg.Pool): TodoRepository {
       return rowToTodo(row);
     },
 
-    async update(_id: string, _patch: UpdateTodoInput) {
-      void _id;
-      void _patch;
-      throw new AppError(
-        "INTERNAL_ERROR",
-        "repository.update not implemented yet (US2 / T037)",
-      );
+    async update(id: string, patch: UpdateTodoInput) {
+      // Dynamic SET clause built from the fields present in `patch`. Each
+      // field is parameterized ($1, $2, ...) so user input is never
+      // interpolated into SQL. The final parameter is always the id.
+      const assignments: string[] = [];
+      const values: unknown[] = [];
+      if (patch.completed !== undefined) {
+        values.push(patch.completed);
+        assignments.push(`completed = $${values.length}`);
+      }
+      if (patch.dueDate !== undefined) {
+        values.push(patch.dueDate);
+        assignments.push(`due_date = $${values.length}`);
+      }
+      if (assignments.length === 0) {
+        // Ajv `minProperties: 1` normally catches this at the route layer;
+        // guard here so direct repository callers still get a clean error.
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "update body must include at least one of completed, dueDate",
+        );
+      }
+      values.push(id);
+      const idParam = `$${values.length}`;
+      const sql = `
+        UPDATE todos
+           SET ${assignments.join(", ")}
+         WHERE id = ${idParam}
+         RETURNING id, description, completed, created_at, due_date
+      `;
+      const { rows, rowCount } = await pool.query<TodoRow>(sql, values);
+      if (rowCount === 0 || rows[0] === undefined) {
+        throw new AppError("NOT_FOUND", "todo not found");
+      }
+      return rowToTodo(rows[0]);
     },
 
     async remove(_id: string) {

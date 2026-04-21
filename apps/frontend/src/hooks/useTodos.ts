@@ -3,6 +3,7 @@ import {
   ApiError,
   create as apiCreate,
   list as apiList,
+  toggle as apiToggle,
   type Todo,
 } from "../api/todos";
 
@@ -17,6 +18,7 @@ export interface UseTodosState {
 export interface UseTodosResult extends UseTodosState {
   refetch: () => Promise<void>;
   create: (description: string) => Promise<void>;
+  toggleComplete: (id: string, completed: boolean) => Promise<void>;
 }
 
 function toApiError(err: unknown): ApiError {
@@ -54,10 +56,20 @@ export function useTodos(): UseTodosResult {
     };
   }, []);
 
+  // Mirror of `state` kept in a ref so synchronous callbacks (e.g. the
+  // optimistic mutators below) can read the latest list without waiting for
+  // React to flush a re-render. Updated after every safeSet().
+  const stateRef = useRef<UseTodosState>(state);
+  stateRef.current = state;
+
   const safeSet = useCallback(
     (updater: (prev: UseTodosState) => UseTodosState) => {
       if (!mounted.current) return;
-      setState(updater);
+      setState((prev) => {
+        const next = updater(prev);
+        stateRef.current = next;
+        return next;
+      });
     },
     [],
   );
@@ -113,6 +125,49 @@ export function useTodos(): UseTodosResult {
     [safeSet],
   );
 
+  // T041 (US2): optimistically flip `completed` on the target row, then
+  // reconcile with the server echo on success and roll back to the
+  // pre-action value on non-2xx per FR-014.
+  const toggleComplete = useCallback(
+    async (id: string, completed: boolean) => {
+      const target = stateRef.current.todos.find((t) => t.id === id);
+      if (target === undefined) {
+        // Target row not found (e.g. removed by a concurrent action). Nothing
+        // to do — skip the network call.
+        return;
+      }
+      const previous = target.completed;
+
+      safeSet((prev) => ({
+        todos: prev.todos.map((t) =>
+          t.id === id ? { ...t, completed } : t,
+        ),
+        status: "ready",
+        error: null,
+      }));
+
+      try {
+        const updated = await apiToggle(id, completed);
+        safeSet((prev) => ({
+          todos: prev.todos.map((t) => (t.id === id ? updated : t)),
+          status: "ready",
+          error: null,
+        }));
+      } catch (err) {
+        const apiError = toApiError(err);
+        safeSet((prev) => ({
+          todos: prev.todos.map((t) =>
+            t.id === id ? { ...t, completed: previous } : t,
+          ),
+          status: prev.status === "error" ? "error" : "ready",
+          error: apiError,
+        }));
+        throw apiError;
+      }
+    },
+    [safeSet],
+  );
+
   useEffect(() => {
     void refetch();
   }, [refetch]);
@@ -123,5 +178,6 @@ export function useTodos(): UseTodosResult {
     error: state.error,
     refetch,
     create,
+    toggleComplete,
   };
 }

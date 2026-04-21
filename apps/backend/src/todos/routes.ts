@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyPluginAsync } from "fastify";
 import type { TodoRepository } from "./repository.js";
-import { createTodoRequestSchema } from "./schemas.js";
+import {
+  createTodoRequestSchema,
+  updateTodoRequestSchema,
+} from "./schemas.js";
 
 export interface TodosRouteOptions {
   repository: TodoRepository;
@@ -8,6 +11,14 @@ export interface TodosRouteOptions {
 
 interface CreateTodoBody {
   description: string;
+}
+
+interface UpdateTodoBody {
+  completed?: boolean;
+}
+
+interface TodoIdParams {
+  id: string;
 }
 
 // Routes for /api/v1/todos. Phase 3 (US1) wires up GET + POST here; later
@@ -56,6 +67,39 @@ const todosRoutes: FastifyPluginAsync<TodosRouteOptions> = async (
         .code(201)
         .header("location", `/api/v1/todos/${created.id}`);
       return created;
+    },
+  );
+
+  app.patch<{ Body: UpdateTodoBody; Params: TodoIdParams }>(
+    "/:id",
+    {
+      schema: {
+        params: {
+          type: "object",
+          additionalProperties: false,
+          required: ["id"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+          },
+        },
+        // Inline body schema for the same Ajv additionalProperties reason
+        // as POST above — keeps minProperties:1 + extraneous-field rejection
+        // honest.
+        body: updateTodoRequestSchema,
+        response: {
+          200: { $ref: "Todo#" },
+          400: { $ref: "Error#" },
+          404: { $ref: "Error#" },
+          500: { $ref: "Error#" },
+        },
+      },
+    },
+    async (req) => {
+      const patch: { completed?: boolean } = {};
+      if (req.body.completed !== undefined) {
+        patch.completed = req.body.completed;
+      }
+      return repository.update(req.params.id, patch);
     },
   );
 };

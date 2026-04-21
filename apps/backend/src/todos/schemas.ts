@@ -40,6 +40,20 @@ export const createTodoRequestSchema = {
   },
 } as const;
 
+// T036: Request schema for PATCH /api/v1/todos/:id (US2 v1.0).
+// Only `completed` is mutable in v1.0; US4 (T044) adds `dueDate`.
+// `minProperties: 1` rejects empty bodies per the contract's requirement
+// that the update body include at least one mutable field.
+export const updateTodoRequestSchema = {
+  $id: "UpdateTodoRequest",
+  type: "object",
+  additionalProperties: false,
+  minProperties: 1,
+  properties: {
+    completed: { type: "boolean" },
+  },
+} as const;
+
 export const errorResponseSchema = {
   $id: "Error",
   type: "object",

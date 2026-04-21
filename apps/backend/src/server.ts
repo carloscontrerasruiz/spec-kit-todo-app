@@ -11,6 +11,7 @@ import {
   errorResponseSchema,
   todoResponseSchema,
   todoListResponseSchema,
+  updateTodoRequestSchema,
 } from "./todos/schemas.js";
 
 export interface BuildAppOptions {
@@ -43,6 +44,7 @@ export async function buildApp(
   app.addSchema(todoResponseSchema);
   app.addSchema(todoListResponseSchema);
   app.addSchema(createTodoRequestSchema);
+  app.addSchema(updateTodoRequestSchema);
   app.addSchema(errorResponseSchema);
 
   await app.register(cors, {

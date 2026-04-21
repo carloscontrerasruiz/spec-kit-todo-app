@@ -6,7 +6,7 @@ import { TodoList } from "./components/TodoList";
 import { useTodos } from "./hooks/useTodos";
 
 export function App(): JSX.Element {
-  const { todos, status, error, refetch, create } = useTodos();
+  const { todos, status, error, refetch, create, toggleComplete } = useTodos();
 
   // TodoInput is rendered in every ready/empty branch so users can add a
   // todo whether or not the list is populated. The loading/error branches
@@ -17,6 +17,19 @@ export function App(): JSX.Element {
     } catch {
       // useTodos already surfaces the ApiError via state.error; swallow
       // here so TodoInput's finally{} re-enables its submit button.
+    }
+  }
+
+  async function handleToggleComplete(
+    id: string,
+    completed: boolean,
+  ): Promise<void> {
+    try {
+      await toggleComplete(id, completed);
+    } catch {
+      // useTodos surfaces the error through state.error and rolls the
+      // optimistic flip back; swallow here so the checkbox change handler
+      // doesn't produce an unhandled rejection in the console.
     }
   }
 
@@ -37,7 +50,7 @@ export function App(): JSX.Element {
         {todos.length === 0 ? (
           <EmptyState />
         ) : (
-          <TodoList todos={todos} />
+          <TodoList todos={todos} onToggleComplete={handleToggleComplete} />
         )}
       </>
     );

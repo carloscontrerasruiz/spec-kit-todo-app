@@ -132,4 +132,55 @@ describe("useTodos", () => {
     expect(result.current.todos).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("optimistic toggle: flips completed and reconciles with the server echo on success", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { ...initial[0]!, completed: true }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos[0]!.completed).toBe(false);
+
+    await act(async () => {
+      await result.current.toggleComplete(initial[0]!.id, true);
+    });
+
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0]!.completed).toBe(true);
+    expect(result.current.error).toBeNull();
+
+    // The PATCH call was issued with the right body + method.
+    const patchCall = fetchMock.mock.calls[1]!;
+    const patchInit = patchCall[1] as RequestInit;
+    expect(patchInit.method).toBe("PATCH");
+    expect(patchInit.body).toBe(JSON.stringify({ completed: true }));
+  });
+
+  it("optimistic toggle: rolls back to previous completed state when the server returns 500", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(500, {
+        error: { code: "INTERNAL_ERROR", message: "boom" },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos[0]!.completed).toBe(false);
+
+    await act(async () => {
+      await expect(
+        result.current.toggleComplete(initial[0]!.id, true),
+      ).rejects.toMatchObject({ code: "INTERNAL_ERROR" });
+    });
+
+    // Post-rollback, the todo is back to its pre-toggle completion state.
+    expect(result.current.todos[0]!.completed).toBe(false);
+    expect(result.current.error?.code).toBe("INTERNAL_ERROR");
+    expect(result.current.error?.message).toBe("boom");
+  });
 });

@@ -116,17 +116,17 @@ Monorepo with npm workspaces (`plan.md` §Project Structure):
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T035 [P] [US2] Extend `apps/backend/test/todos.routes.test.ts` with `PATCH /api/v1/todos/:id` cases: toggling `completed` to `true` returns `200` with updated `Todo`; toggling back to `false` returns `200`; unknown id → `404 NOT_FOUND`; empty body `{}` → `400 VALIDATION_ERROR` (minProperties violation)
+- [X] T035 [P] [US2] Extend `apps/backend/test/todos.routes.test.ts` with `PATCH /api/v1/todos/:id` cases: toggling `completed` to `true` returns `200` with updated `Todo`; toggling back to `false` returns `200`; unknown id → `404 NOT_FOUND`; empty body `{}` → `400 VALIDATION_ERROR` (minProperties violation)
 
 ### Implementation for User Story 2
 
-- [ ] T036 [US2] Add `UpdateTodoRequest` to `apps/backend/src/todos/schemas.ts` with `additionalProperties: false`, `minProperties: 1`, and `properties: { completed: { type: 'boolean' } }` — this is the v1.0 shape; `dueDate` is added by US4
-- [ ] T037 [US2] Implement `update(id, patch)` in `apps/backend/src/todos/repository.ts` building a dynamic parameterized SET clause from the present fields in `patch`; throw `AppError(NOT_FOUND)` when `rowCount === 0`; return the updated `Todo` via `rowToTodo`
-- [ ] T038 [US2] Implement `PATCH /api/v1/todos/:id` in `apps/backend/src/todos/routes.ts` using the T036 schema + T037 repo method; return `200` with the updated `Todo`
-- [ ] T039 [P] [US2] Update `apps/frontend/src/components/TodoItem.tsx` to render an accessible completion toggle (checkbox with associated label) and apply the "completed" visual style (strikethrough + muted color in `styles.css`) when `completed === true` per FR-008
-- [ ] T040 [P] [US2] Add `toggle(id, completed): Promise<Todo>` to `apps/frontend/src/api/todos.ts` issuing `PATCH /api/v1/todos/:id` with `{ completed }`
-- [ ] T041 [US2] Add `toggleComplete(id)` to `apps/frontend/src/hooks/useTodos.ts` performing an optimistic flip of the `completed` field + rollback on non-2xx per FR-014
-- [ ] T042 [US2] Extend `apps/frontend/test/useTodos.test.ts` with an optimistic-toggle success case and an optimistic-toggle rollback case (server returns 500)
+- [X] T036 [US2] Add `UpdateTodoRequest` to `apps/backend/src/todos/schemas.ts` with `additionalProperties: false`, `minProperties: 1`, and `properties: { completed: { type: 'boolean' } }` — this is the v1.0 shape; `dueDate` is added by US4
+- [X] T037 [US2] Implement `update(id, patch)` in `apps/backend/src/todos/repository.ts` building a dynamic parameterized SET clause from the present fields in `patch`; throw `AppError(NOT_FOUND)` when `rowCount === 0`; return the updated `Todo` via `rowToTodo`
+- [X] T038 [US2] Implement `PATCH /api/v1/todos/:id` in `apps/backend/src/todos/routes.ts` using the T036 schema + T037 repo method; return `200` with the updated `Todo`
+- [X] T039 [P] [US2] Update `apps/frontend/src/components/TodoItem.tsx` to render an accessible completion toggle (checkbox with associated label) and apply the "completed" visual style (strikethrough + muted color in `styles.css`) when `completed === true` per FR-008
+- [X] T040 [P] [US2] Add `toggle(id, completed): Promise<Todo>` to `apps/frontend/src/api/todos.ts` issuing `PATCH /api/v1/todos/:id` with `{ completed }`
+- [X] T041 [US2] Add `toggleComplete(id)` to `apps/frontend/src/hooks/useTodos.ts` performing an optimistic flip of the `completed` field + rollback on non-2xx per FR-014
+- [X] T042 [US2] Extend `apps/frontend/test/useTodos.test.ts` with an optimistic-toggle success case and an optimistic-toggle rollback case (server returns 500)
 
 **Checkpoint**: Stories 1 and 2 are both independently functional. Users can capture todos, mark them done, and undo — with persistence and optimistic UI.
 
