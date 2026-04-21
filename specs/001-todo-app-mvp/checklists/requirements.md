@@ -2,6 +2,7 @@
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-04-21
+**Last revalidated**: 2026-04-21 (after spec amendment: User Story 4 + FR-020–FR-025, due-date feature added)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -37,6 +38,12 @@
   (single-user, hard-delete, 500-char description cap, no delete
   confirmation, latest evergreen browsers, durable server-side storage,
   WCAG 2.1 AA baseline).
+- 2026-04-21 amendment: User Story 4 and FR-020 through FR-025 added to
+  cover an optional calendar due date per todo. Associated assumptions
+  (calendar-date-only, no time/timezone, no overdue styling, no
+  filtering/sorting by date) are captured in the Assumptions section.
+  Constitution was amended to v1.1.0 to keep Principle I aligned with
+  the expanded v1 scope.
 - Terms used intentionally (not implementation details):
   - "backend", "frontend", "API", and "list" describe product surfaces and
     behavior, not tech choices. The PRD explicitly frames the product as a

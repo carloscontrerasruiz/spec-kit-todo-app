@@ -3,6 +3,16 @@ alwaysApply: true
 ---
 
 <!-- SPECKIT START -->
+Active feature: 001-todo-app-mvp
+
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+shell commands, and other important information, read the current plan:
+specs/001-todo-app-mvp/plan.md
+
+Related artifacts:
+- specs/001-todo-app-mvp/spec.md
+- specs/001-todo-app-mvp/research.md
+- specs/001-todo-app-mvp/data-model.md
+- specs/001-todo-app-mvp/contracts/openapi.yaml
+- specs/001-todo-app-mvp/quickstart.md
 <!-- SPECKIT END -->

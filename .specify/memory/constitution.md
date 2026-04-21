@@ -1,40 +1,54 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 0.0.0 (raw template) → 1.0.0 (initial ratification)
-Bump rationale: MAJOR — first concrete ratification of the Todo App constitution
-from the placeholder template. Establishes the five governing principles, tech
-standards, and workflow gates for the project.
+Version change: 1.0.0 → 1.1.0
+Bump rationale: MINOR — materially expanded v1 scope. Due dates (calendar
+date only, optional, per-todo) are now in scope for v1; they were previously
+listed as an explicit exclusion under Principle I. The v1 data model
+definition is updated to include the new optional `dueDate` attribute.
+No principle is weakened or redefined, and no governance rule changes.
 
 Modified principles:
-  - [PRINCIPLE_1_NAME] → I. Simplicity & Minimalism (YAGNI)
-  - [PRINCIPLE_2_NAME] → II. User-Centric Responsiveness
-  - [PRINCIPLE_3_NAME] → III. Clear & Stable API Contracts
-  - [PRINCIPLE_4_NAME] → IV. Data Durability & Consistency
-  - [PRINCIPLE_5_NAME] → V. Maintainability & Forward Compatibility
+  - I. Simplicity & Minimalism (YAGNI) — exclusion list amended: removed
+    "deadlines" (now in scope for v1 as an optional per-todo calendar date).
+    Retained: auth, multi-user, collaboration, prioritization, reminders,
+    notifications, tags, search, and recurrence.
+
+Modified sections:
+  - Technical Standards → Data model (v1): added `dueDate` (optional calendar
+    date) alongside the existing required fields. Still no other attributes.
 
 Added sections:
-  - Technical Standards (replaces [SECTION_2_NAME])
-  - Development Workflow & Quality Gates (replaces [SECTION_3_NAME])
-  - Governance (populated)
+  - None.
 
 Removed sections:
-  - None (all template placeholders were resolved)
+  - None.
 
 Templates requiring updates:
-  - ✅ .specify/templates/plan-template.md — reviewed; "Constitution Check" gate
-       remains generic and aligns with principles I–V (no structural edits
-       required; downstream plans must cite principles by name).
-  - ✅ .specify/templates/spec-template.md — reviewed; already includes
-       Success Criteria and Assumptions sections aligned with Principle II
-       (user-centric outcomes) and Principle I (scope discipline).
-  - ✅ .specify/templates/tasks-template.md — reviewed; task organization by
-       user story is compatible with Principle I (MVP first) and Principle V
-       (incremental, independently testable slices).
-  - ✅ .cursor/rules/specify-rules.mdc — no changes required (generic guidance).
+  - ✅ .specify/templates/plan-template.md — no structural change needed;
+       Constitution Check gate is generic.
+  - ✅ .specify/templates/spec-template.md — no structural change needed.
+  - ✅ .specify/templates/tasks-template.md — no structural change needed.
+  - ✅ .cursor/rules/specify-rules.mdc — already points at the active plan.
+
+Downstream artifacts updated in this amendment:
+  - specs/001-todo-app-mvp/spec.md (new user story, FRs, entity field,
+    assumption)
+  - specs/001-todo-app-mvp/plan.md (summary + re-evaluated Constitution Check)
+  - specs/001-todo-app-mvp/research.md (added due-date decision)
+  - specs/001-todo-app-mvp/data-model.md (added due_date column + validation)
+  - specs/001-todo-app-mvp/contracts/openapi.yaml (added dueDate to Todo,
+    CreateTodoRequest, UpdateTodoRequest)
+  - specs/001-todo-app-mvp/quickstart.md (updated smoke tests + verification)
+  - specs/001-todo-app-mvp/checklists/requirements.md (revalidated)
 
 Follow-up TODOs:
-  - None. All placeholders resolved.
+  - None.
+
+Prior amendments:
+  - 1.0.0 (2026-04-21): Initial ratification from the raw template.
+    Established the five governing principles, tech standards, and
+    workflow gates.
 -->
 
 # Todo App Constitution
@@ -44,13 +58,13 @@ Follow-up TODOs:
 ### I. Simplicity & Minimalism (YAGNI)
 
 The product MUST deliver only the features explicitly scoped for the current
-version. For v1 this means: create, view, complete, and delete personal todo
-items — nothing more. Advanced capabilities (multi-user accounts,
-authentication, collaboration, prioritization, deadlines, reminders,
-notifications, tags, search) MUST NOT be introduced into v1 even when they
-appear "easy to add". Every proposed feature, dependency, or abstraction MUST
-be justified against current user-visible value; speculative flexibility is
-rejected.
+version. For v1 this means: create, view, complete, delete, and optionally
+schedule (a single calendar due date) personal todo items — nothing more.
+Advanced capabilities (multi-user accounts, authentication, collaboration,
+prioritization, reminders, notifications, tags, search, recurrence) MUST NOT
+be introduced into v1 even when they appear "easy to add". Every proposed
+feature, dependency, or abstraction MUST be justified against current
+user-visible value; speculative flexibility is rejected.
 
 **Rationale**: The PRD explicitly defines success as a clean, reliable core
 experience. Scope discipline is the single strongest lever for shipping a
@@ -123,7 +137,9 @@ Principle V is how Principles I and III stay compatible long-term.
   and backend, communicating exclusively through the documented HTTP API.
   Direct database access from the frontend is forbidden.
 - **Data model (v1)**: A todo item has at minimum `id`, `description`
-  (non-empty string), `completed` (boolean), and `createdAt` (timestamp).
+  (non-empty string), `completed` (boolean), and `createdAt` (timestamp),
+  plus an optional `dueDate` (calendar date, no time component). The
+  `dueDate` is nullable; a null or absent value means "no due date".
   Additional fields MUST NOT be introduced without an accompanying
   user-facing requirement.
 - **Persistence**: A durable store (file-backed, SQLite, or equivalent RDBMS)
@@ -199,4 +215,4 @@ Runtime development guidance (tooling, shortcuts, agent instructions) lives
 in `.cursor/rules/specify-rules.mdc` and related rule files; those files
 MUST NOT contradict this constitution.
 
-**Version**: 1.0.0 | **Ratified**: 2026-04-21 | **Last Amended**: 2026-04-21
+**Version**: 1.1.0 | **Ratified**: 2026-04-21 | **Last Amended**: 2026-04-21

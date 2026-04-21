@@ -1,0 +1,339 @@
+openapi: 3.1.0
+info:
+  title: Todo App API
+  version: 1.1.0
+  description: |
+    HTTP API for the Todo App MVP. Single-user in v1. Contract-first per
+    constitution Principle III. All paths are versioned under `/api/v1`.
+    Breaking changes MUST ship under a new version prefix.
+
+    Changelog:
+      - 1.1.0 (2026-04-21): Added optional nullable `dueDate` (calendar
+        date, `YYYY-MM-DD`) to `Todo`, `CreateTodoRequest`, and
+        `UpdateTodoRequest`. Additive and non-breaking: existing clients
+        that ignore the field continue to work.
+      - 1.0.0 (2026-04-21): Initial release.
+
+servers:
+  - url: http://localhost:3000
+    description: Backend service (direct)
+  - url: http://localhost:8080/api
+    description: Through the dockerized frontend nginx reverse-proxy
+
+tags:
+  - name: todos
+    description: CRUD operations on personal todo items
+  - name: health
+    description: Liveness / readiness
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [health]
+      summary: Liveness probe
+      description: Returns 200 when the process is alive. Used by Docker healthchecks.
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /api/v1/todos:
+    get:
+      tags: [todos]
+      summary: List all todos
+      description: |
+        Returns every todo, ordered by `createdAt DESC, id DESC` (most recent
+        first). No pagination in v1 (see constitution I — not needed at v1
+        scale). Satisfies FR-004, FR-005.
+      responses:
+        "200":
+          description: Full list of todos (possibly empty)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Todo"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    post:
+      tags: [todos]
+      summary: Create a new todo
+      description: |
+        Creates a new todo with `completed=false`. Optionally accepts
+        `dueDate`. Satisfies FR-001, FR-002, FR-003, FR-016, FR-020, FR-024.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTodoRequest"
+      responses:
+        "201":
+          description: Todo created
+          headers:
+            Location:
+              description: URL of the created resource
+              schema:
+                type: string
+                example: /api/v1/todos/7c9e6679-7425-40de-944b-e07fc1f90ae7
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/v1/todos/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TodoId"
+
+    patch:
+      tags: [todos]
+      summary: Update a todo's completion status and/or due date
+      description: |
+        Partial update. In v1 the mutable fields are `completed` and
+        `dueDate`. Body MUST contain at least one of them; any other field
+        is rejected. Omitted fields are left unchanged. Send
+        `dueDate: null` to clear an existing due date. Satisfies FR-006,
+        FR-007, FR-021, FR-024.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTodoRequest"
+      responses:
+        "200":
+          description: Updated todo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Todo"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags: [todos]
+      summary: Delete a todo
+      description: |
+        Hard-deletes the todo. Deleting a non-existent id returns 404. Satisfies
+        FR-009, FR-017.
+      responses:
+        "204":
+          description: Todo deleted (no body)
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  parameters:
+    TodoId:
+      name: id
+      in: path
+      required: true
+      description: UUID of the todo
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Todo:
+      type: object
+      additionalProperties: false
+      required: [id, description, completed, createdAt, dueDate]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Server-generated unique identifier
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: User-visible todo text. Guaranteed non-empty after trim.
+          example: Buy milk
+        completed:
+          type: boolean
+          description: Whether this todo has been completed
+          example: false
+        createdAt:
+          type: string
+          format: date-time
+          description: ISO 8601 / RFC 3339 timestamp assigned by the server on creation
+          example: "2026-04-21T13:17:42.123Z"
+        dueDate:
+          type: [string, "null"]
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: |
+            Optional calendar due date (no time component, no timezone). Either
+            a `YYYY-MM-DD` string that parses to a real calendar day, or `null`
+            meaning "no due date". Past dates are permitted (v1 does not flag
+            overdue items). The field is always present in responses; `null`
+            is the canonical "no date" value.
+          example: "2026-04-30"
+
+    CreateTodoRequest:
+      type: object
+      additionalProperties: false
+      required: [description]
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: |
+            The todo text. Whitespace is trimmed before validation; a value that
+            trims to an empty string is rejected with VALIDATION_ERROR.
+          example: Buy milk
+        dueDate:
+          type: [string, "null"]
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: |
+            Optional calendar due date. Omit the field or send `null` for a
+            todo with no due date. Must be a real calendar day if provided.
+          example: "2026-04-30"
+
+    UpdateTodoRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: |
+        Partial update. Include at least one of `completed` or `dueDate`.
+        Omitted fields are left unchanged. Send `dueDate: null` to clear an
+        existing due date.
+      properties:
+        completed:
+          type: boolean
+          description: New completion state
+        dueDate:
+          type: [string, "null"]
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: |
+            New due date (`YYYY-MM-DD`) or `null` to clear.
+          example: "2026-05-15"
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        uptimeSeconds:
+          type: number
+          minimum: 0
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, NOT_FOUND, INTERNAL_ERROR]
+              description: Machine-readable error code. Stable across versions.
+            message:
+              type: string
+              description: Human-readable, user-safe summary of what went wrong
+            details:
+              type: object
+              description: |
+                Optional structured hints. For VALIDATION_ERROR, typically
+                includes `field` naming the offending input.
+              additionalProperties: true
+
+  responses:
+    ValidationError:
+      description: Request was syntactically valid JSON but failed validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            emptyDescription:
+              summary: Empty/whitespace description
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: description must be a non-empty string (max 500 chars)
+                  details:
+                    field: description
+            descriptionTooLong:
+              summary: Description exceeds max length
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: description exceeds maximum length of 500 characters
+                  details:
+                    field: description
+            invalidDueDateFormat:
+              summary: Malformed dueDate
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: dueDate must be a YYYY-MM-DD string or null
+                  details:
+                    field: dueDate
+            invalidCalendarDay:
+              summary: Non-existent calendar day
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: dueDate is not a valid calendar date
+                  details:
+                    field: dueDate
+            emptyUpdateBody:
+              summary: PATCH with no mutable fields
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: update body must include at least one of completed, dueDate
+
+    NotFoundError:
+      description: The referenced todo does not exist
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            notFound:
+              summary: Unknown id
+              value:
+                error:
+                  code: NOT_FOUND
+                  message: todo not found
+
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            internal:
+              summary: Unhandled server failure
+              value:
+                error:
+                  code: INTERNAL_ERROR
+                  message: something went wrong
