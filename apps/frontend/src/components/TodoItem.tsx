@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Todo } from "../api/todos";
 import { DueDateField } from "./DueDateField";
 
@@ -48,6 +48,7 @@ export function TodoItem({
   const toggleId = useId();
   const dueDateId = `${toggleId}-due-date`;
   const [editing, setEditing] = useState(false);
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const created = new Date(todo.createdAt);
   const createdDisplay = Number.isNaN(created.getTime())
     ? todo.createdAt
@@ -79,6 +80,22 @@ export function TodoItem({
     if (onDelete === undefined) return;
     void onDelete(todo.id);
   }
+
+  // Focus the date input on open and return focus to the trigger on close
+  // so keyboard-only users don't lose their place in the list per WCAG
+  // 2.4.3 (Focus Order).
+  useEffect(() => {
+    if (editing) {
+      const input = document.getElementById(dueDateId);
+      if (input instanceof HTMLInputElement) input.focus();
+    } else if (editTriggerRef.current !== null) {
+      // Only move focus back to the trigger if focus is not already on
+      // another interactive element (avoid hijacking tab flow).
+      if (document.activeElement === document.body) {
+        editTriggerRef.current.focus();
+      }
+    }
+  }, [editing, dueDateId]);
 
   return (
     <li className={className} data-testid="todo-item">
@@ -139,8 +156,14 @@ export function TodoItem({
             )}
             {canEditDueDate ? (
               <button
+                ref={editTriggerRef}
                 type="button"
                 className="todo-item__due-date-edit"
+                aria-label={
+                  todo.dueDate !== null
+                    ? `Change due date for ${todo.description}`
+                    : `Set due date for ${todo.description}`
+                }
                 onClick={() => setEditing(true)}
               >
                 {todo.dueDate !== null ? "Change" : "Set due date"}

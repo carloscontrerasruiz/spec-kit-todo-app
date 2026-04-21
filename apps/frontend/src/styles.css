@@ -49,6 +49,11 @@ body,
   height: 100%;
 }
 
+html {
+  /* Avoid inflating font-size on landscape-orientation mobile per WCAG 1.4.4. */
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -58,6 +63,9 @@ body {
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Belt-and-suspenders against any descendant forcing content > 100vw at
+   * 320px (long unbroken descriptions, wide inputs, etc.). */
+  overflow-x: hidden;
 }
 
 :focus-visible {
@@ -71,7 +79,8 @@ button {
 }
 
 .app {
-  max-width: 720px;
+  /* Prevent child shrink from spilling horizontally on narrow viewports. */
+  max-width: min(720px, 100%);
   margin: 0 auto;
   padding: var(--space-5) var(--space-4);
   min-height: 100%;
@@ -183,6 +192,9 @@ button {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* Allow controls to wrap below the description on very narrow viewports
+   * (320px + long descriptions + Delete button would otherwise overflow). */
+  flex-wrap: wrap;
 }
 
 .todo-item__checkbox {
@@ -200,7 +212,12 @@ button {
 
 .todo-item__description {
   font-weight: 500;
+  /* Allow long unbroken strings (URLs, run-on tokens) to wrap instead of
+   * pushing the checkbox / delete button past the viewport edge. */
   word-break: break-word;
+  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+  min-width: 0;
   cursor: pointer;
   transition: color 0.15s ease, text-decoration-color 0.15s ease;
 }
@@ -300,6 +317,9 @@ button {
   display: flex;
   gap: var(--space-2);
   align-items: stretch;
+  /* Let the submit button drop below the field at 320px so the input
+   * retains a usable touch target instead of being squeezed to nothing. */
+  flex-wrap: wrap;
 }
 
 .todo-input__field {
@@ -325,6 +345,11 @@ button {
   border-radius: var(--radius-md);
   font-weight: 600;
   transition: background 0.15s ease;
+  /* Keep a usable touch target (>=44px per WCAG 2.5.5) regardless of
+   * whether the button wraps below the input at 320px. */
+  flex: 0 0 auto;
+  min-width: 96px;
+  min-height: 44px;
 }
 
 .todo-input__submit:hover:not(:disabled) {
@@ -358,6 +383,7 @@ button {
   display: flex;
   gap: var(--space-2);
   align-items: stretch;
+  flex-wrap: wrap;
 }
 
 .due-date-field__input {
@@ -403,8 +429,38 @@ button {
   background: #fff5f3;
   color: var(--color-danger);
   font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
+.app__error-message {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app__error-dismiss {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+  color: var(--color-danger);
+  border: 1px solid #f3c4bd;
+  border-radius: var(--radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.app__error-dismiss:hover {
+  background: #fdecea;
+  border-color: var(--color-danger);
+}
+
+/* 320–480px narrow-phone envelope: tighten paddings and guarantee the
+ * Delete affordance stays visually separated from the description when
+ * the row wraps. */
 @media (max-width: 480px) {
   .app {
     padding: var(--space-4) var(--space-3);
@@ -417,10 +473,27 @@ button {
   .app__title {
     font-size: 1.5rem;
   }
+
+  .todo-item__delete {
+    /* Once the row wraps, drop the auto-margin so Delete aligns naturally
+     * with the description instead of tearing across the card. */
+    margin-left: 0;
+  }
 }
 
+/* Desktop widening: give the single-column content area more breathing
+ * room on 1200px+ monitors while still keeping reading width under the
+ * ~80ch comfort zone (FR-015 calls for 1920px support, not a 1920px
+ * layout). */
 @media (min-width: 1200px) {
   .app {
-    max-width: 840px;
+    max-width: min(840px, 100%);
+  }
+}
+
+@media (min-width: 1440px) {
+  .app {
+    max-width: min(960px, 100%);
+    padding: var(--space-6) var(--space-5);
   }
 }

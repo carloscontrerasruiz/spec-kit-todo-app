@@ -359,6 +359,107 @@ describe("useTodos", () => {
     );
   });
 
+  // T064 (Phase 7): regression for the concurrent-action scenario from
+  // spec.md §Edge Cases — firing toggleComplete and remove back-to-back
+  // on the same id must settle in a single consistent end state
+  // ("removed") with no surfaced error, even if the toggle's server
+  // response arrives after the delete. Backed by the pendingRemovalsRef
+  // guard in useTodos (T063).
+
+  it("concurrent toggle + remove on the same id: delete wins with no error", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+
+    // Hold the PATCH (toggle) until after the DELETE has settled so we
+    // exercise the "late server response on a deleted row" path.
+    let resolveToggle: ((value: Response) => void) | undefined;
+    const togglePromise = new Promise<Response>((resolve) => {
+      resolveToggle = resolve;
+    });
+    fetchMock.mockImplementationOnce(() => togglePromise);
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos).toHaveLength(1);
+
+    await act(async () => {
+      // Fire toggle (will hang) and remove back-to-back. The toggle
+      // handler should see pendingRemovalsRef has id and swallow its
+      // late response without surfacing an error.
+      const togglePending = result.current.toggleComplete(
+        initial[0]!.id,
+        true,
+      );
+      await result.current.remove(initial[0]!.id);
+      resolveToggle!(
+        jsonResponse(200, { ...initial[0]!, completed: true }),
+      );
+      await togglePending;
+    });
+
+    expect(result.current.todos).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  // T064 (Phase 7): also guard the symmetric path — if the toggle is
+  // fired after the delete has landed (row is gone from state), the
+  // toggle must no-op without touching fetch or surfacing an error.
+  it("toggleComplete after the row was removed is a no-op", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await result.current.remove(initial[0]!.id);
+    });
+    expect(result.current.todos).toEqual([]);
+
+    await act(async () => {
+      // Row is gone — toggle must not fire a PATCH or surface an error.
+      await result.current.toggleComplete(initial[0]!.id, true);
+    });
+
+    // Only the initial GET + the DELETE should have been issued.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.error).toBeNull();
+  });
+
+  // T065 (Phase 7): `clearError` dismisses an inline optimistic-rollback
+  // error without requiring another round-trip, so users can acknowledge
+  // the message per FR-013 / SC-006.
+  it("clearError dismisses a surfaced optimistic-rollback error", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(500, {
+        error: { code: "INTERNAL_ERROR", message: "boom" },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await expect(
+        result.current.toggleComplete(initial[0]!.id, true),
+      ).rejects.toMatchObject({ code: "INTERNAL_ERROR" });
+    });
+    expect(result.current.error?.code).toBe("INTERNAL_ERROR");
+
+    await act(async () => {
+      result.current.clearError();
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.status).toBe("ready");
+    // List content is preserved — only the error banner went away.
+    expect(result.current.todos).toHaveLength(1);
+  });
+
   it("optimistic remove: rolls back on 500 so the deleted todo reappears and error surfaces", async () => {
     const initial: Todo[] = [
       {

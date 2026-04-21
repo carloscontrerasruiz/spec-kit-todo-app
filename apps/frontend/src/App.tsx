@@ -15,6 +15,7 @@ export function App(): JSX.Element {
     toggleComplete,
     setDueDate,
     remove,
+    clearError,
   } = useTodos();
 
   // TodoInput is rendered in every ready/empty branch so users can add a
@@ -75,9 +76,17 @@ export function App(): JSX.Element {
       <>
         <TodoInput onCreate={handleCreate} />
         {error !== null ? (
-          <p className="app__error" role="alert">
-            {error.message}
-          </p>
+          <div className="app__error" role="alert">
+            <p className="app__error-message">{error.message}</p>
+            <button
+              type="button"
+              className="app__error-dismiss"
+              aria-label="Dismiss error"
+              onClick={clearError}
+            >
+              Dismiss
+            </button>
+          </div>
         ) : null}
         {todos.length === 0 ? (
           <EmptyState />

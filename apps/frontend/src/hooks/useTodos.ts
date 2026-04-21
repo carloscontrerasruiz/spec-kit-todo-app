@@ -23,6 +23,11 @@ export interface UseTodosResult extends UseTodosState {
   toggleComplete: (id: string, completed: boolean) => Promise<void>;
   setDueDate: (id: string, dueDate: string | null) => Promise<void>;
   remove: (id: string) => Promise<void>;
+  // Clears the inline error surface after the user has acknowledged an
+  // optimistic-rollback failure (create / toggle / setDueDate / remove)
+  // without requiring another round-trip. Useful for FR-013 / SC-006
+  // dismissibility.
+  clearError: () => void;
 }
 
 function toApiError(err: unknown): ApiError {
@@ -65,6 +70,16 @@ export function useTodos(): UseTodosResult {
   // React to flush a re-render. Updated after every safeSet().
   const stateRef = useRef<UseTodosState>(state);
   stateRef.current = state;
+
+  // Tracks ids with an in-flight or completed `remove` call. Concurrent
+  // toggleComplete / setDueDate calls check this set before applying
+  // optimistic updates, server echoes, or error surfaces — "delete wins
+  // over in-flight toggle" per spec.md §Edge Cases.
+  //
+  // Lifecycle: an id is added the moment `remove` begins and stays in the
+  // set when the delete succeeds (row is permanently gone). On rollback
+  // (server failure), the id is removed so subsequent toggles can proceed.
+  const pendingRemovalsRef = useRef<Set<string>>(new Set());
 
   const safeSet = useCallback(
     (updater: (prev: UseTodosState) => UseTodosState) => {
@@ -129,17 +144,17 @@ export function useTodos(): UseTodosResult {
     [safeSet],
   );
 
-  // T041 (US2): optimistically flip `completed` on the target row, then
-  // reconcile with the server echo on success and roll back to the
-  // pre-action value on non-2xx per FR-014.
+  // T041 (US2) + T063 (Phase 7): optimistically flip `completed` on the
+  // target row, then reconcile with the server echo on success and roll
+  // back to the pre-action value on non-2xx per FR-014. When a concurrent
+  // `remove` has claimed the same id, the toggle is a no-op — delete wins,
+  // and any stale server response (success or failure) is ignored so the
+  // user never sees a surfaced error for a row they just deleted.
   const toggleComplete = useCallback(
     async (id: string, completed: boolean) => {
+      if (pendingRemovalsRef.current.has(id)) return;
       const target = stateRef.current.todos.find((t) => t.id === id);
-      if (target === undefined) {
-        // Target row not found (e.g. removed by a concurrent action). Nothing
-        // to do — skip the network call.
-        return;
-      }
+      if (target === undefined) return;
       const previous = target.completed;
 
       safeSet((prev) => ({
@@ -152,33 +167,44 @@ export function useTodos(): UseTodosResult {
 
       try {
         const updated = await apiToggle(id, completed);
-        safeSet((prev) => ({
-          todos: prev.todos.map((t) => (t.id === id ? updated : t)),
-          status: "ready",
-          error: null,
-        }));
+        if (pendingRemovalsRef.current.has(id)) return;
+        safeSet((prev) => {
+          if (!prev.todos.some((t) => t.id === id)) return prev;
+          return {
+            todos: prev.todos.map((t) => (t.id === id ? updated : t)),
+            status: "ready",
+            error: null,
+          };
+        });
       } catch (err) {
         const apiError = toApiError(err);
-        safeSet((prev) => ({
-          todos: prev.todos.map((t) =>
-            t.id === id ? { ...t, completed: previous } : t,
-          ),
-          status: prev.status === "error" ? "error" : "ready",
-          error: apiError,
-        }));
+        if (pendingRemovalsRef.current.has(id)) return;
+        safeSet((prev) => {
+          if (!prev.todos.some((t) => t.id === id)) return prev;
+          return {
+            todos: prev.todos.map((t) =>
+              t.id === id ? { ...t, completed: previous } : t,
+            ),
+            status: prev.status === "error" ? "error" : "ready",
+            error: apiError,
+          };
+        });
         throw apiError;
       }
     },
     [safeSet],
   );
 
-  // T051 (US4): optimistically swap the dueDate on the target row, then
-  // reconcile with the server echo on success and roll back on non-2xx
-  // per FR-014. Accepts a YYYY-MM-DD string to set a date or `null` to
-  // clear one; VALIDATION_ERROR messages (malformed / non-existent day)
-  // surface through state.error per FR-024.
+  // T051 (US4) + T063 (Phase 7): optimistically swap the dueDate on the
+  // target row, then reconcile with the server echo on success and roll
+  // back on non-2xx per FR-014. Accepts a YYYY-MM-DD string to set a date
+  // or `null` to clear one; VALIDATION_ERROR messages (malformed /
+  // non-existent day) surface through state.error per FR-024. Same
+  // delete-wins guard as toggleComplete — a concurrent remove short-
+  // circuits this call and ignores any late server response.
   const setDueDate = useCallback(
     async (id: string, dueDate: string | null) => {
+      if (pendingRemovalsRef.current.has(id)) return;
       const target = stateRef.current.todos.find((t) => t.id === id);
       if (target === undefined) return;
       const previous = target.dueDate;
@@ -191,39 +217,52 @@ export function useTodos(): UseTodosResult {
 
       try {
         const updated = await apiSetDueDate(id, dueDate);
-        safeSet((prev) => ({
-          todos: prev.todos.map((t) => (t.id === id ? updated : t)),
-          status: "ready",
-          error: null,
-        }));
+        if (pendingRemovalsRef.current.has(id)) return;
+        safeSet((prev) => {
+          if (!prev.todos.some((t) => t.id === id)) return prev;
+          return {
+            todos: prev.todos.map((t) => (t.id === id ? updated : t)),
+            status: "ready",
+            error: null,
+          };
+        });
       } catch (err) {
         const apiError = toApiError(err);
-        safeSet((prev) => ({
-          todos: prev.todos.map((t) =>
-            t.id === id ? { ...t, dueDate: previous } : t,
-          ),
-          status: prev.status === "error" ? "error" : "ready",
-          error: apiError,
-        }));
+        if (pendingRemovalsRef.current.has(id)) return;
+        safeSet((prev) => {
+          if (!prev.todos.some((t) => t.id === id)) return prev;
+          return {
+            todos: prev.todos.map((t) =>
+              t.id === id ? { ...t, dueDate: previous } : t,
+            ),
+            status: prev.status === "error" ? "error" : "ready",
+            error: apiError,
+          };
+        });
         throw apiError;
       }
     },
     [safeSet],
   );
 
-  // T058 (US3): optimistic delete + rollback per FR-014. The target row
-  // is removed from state synchronously so the UI updates without waiting
-  // for the server round-trip. On non-2xx we restore the row at its
-  // original index (preserving list order) and surface the ApiError.
-  // When the optimistic list becomes empty, App.tsx's ready branch falls
-  // through to EmptyState per US3 scenario 2.
+  // T058 (US3) + T063 (Phase 7): optimistic delete + rollback per FR-014.
+  // The target row is removed from state synchronously so the UI updates
+  // without waiting for the server round-trip. On non-2xx we restore the
+  // row at its original index (preserving list order) and surface the
+  // ApiError. When the optimistic list becomes empty, App.tsx's ready
+  // branch falls through to EmptyState per US3 scenario 2. The id is
+  // tracked in pendingRemovalsRef so concurrent toggleComplete /
+  // setDueDate calls can short-circuit and ignore any late server
+  // responses — delete wins.
   const remove = useCallback(
     async (id: string) => {
+      if (pendingRemovalsRef.current.has(id)) return;
       const currentTodos = stateRef.current.todos;
       const index = currentTodos.findIndex((t) => t.id === id);
       if (index === -1) return;
       const previous = currentTodos[index]!;
 
+      pendingRemovalsRef.current.add(id);
       safeSet((prev) => ({
         todos: prev.todos.filter((t) => t.id !== id),
         status: "ready",
@@ -233,10 +272,11 @@ export function useTodos(): UseTodosResult {
       try {
         await apiRemove(id);
       } catch (err) {
+        // Row is being restored — drop the pending marker so subsequent
+        // concurrent actions on this id can resume normally.
+        pendingRemovalsRef.current.delete(id);
         const apiError = toApiError(err);
         safeSet((prev) => {
-          // Re-insert at the original index when possible; fall back to
-          // append if the list has since shifted.
           const next = [...prev.todos];
           const insertAt = Math.min(index, next.length);
           next.splice(insertAt, 0, previous);
@@ -252,6 +292,23 @@ export function useTodos(): UseTodosResult {
     [safeSet],
   );
 
+  const clearError = useCallback(() => {
+    safeSet((prev) =>
+      prev.error === null
+        ? prev
+        : {
+            ...prev,
+            // Keep status: "error" iff the list is still empty (the initial
+            // load failed and the user wants to dismiss the error without
+            // retrying). Otherwise drop to "ready".
+            status: prev.status === "error" && prev.todos.length === 0
+              ? "error"
+              : "ready",
+            error: null,
+          },
+    );
+  }, [safeSet]);
+
   useEffect(() => {
     void refetch();
   }, [refetch]);
@@ -265,5 +322,6 @@ export function useTodos(): UseTodosResult {
     toggleComplete,
     setDueDate,
     remove,
+    clearError,
   };
 }

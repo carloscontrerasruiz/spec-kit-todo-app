@@ -185,14 +185,14 @@ Monorepo with npm workspaces (`plan.md` §Project Structure):
 
 **Purpose**: Tighten user-facing quality bars that span every story — responsiveness, accessibility, concurrent-action correctness, docs, and an end-to-end quickstart walkthrough. None of these add new capability; they harden existing ones.
 
-- [ ] T060 [P] Write `README.md` at repo root with the one-command start (`docker compose up --build`) and a link to `specs/001-todo-app-mvp/quickstart.md` for the full developer guide
-- [ ] T061 [P] Finalize responsive styles in `apps/frontend/src/styles.css` so the UI is fully operable from 320px → 1920px with no horizontal scroll and all controls reachable per FR-015 / SC-005
-- [ ] T062 [P] Accessibility pass across `apps/frontend/src/components/TodoItem.tsx`, `TodoInput.tsx`, `DueDateField.tsx`, `EmptyState.tsx`, `LoadingState.tsx`, `ErrorState.tsx`: labels, roles, keyboard navigation, focus management — baseline WCAG 2.1 AA per `spec.md` §Assumptions
-- [ ] T063 Harden concurrent-action correctness in `apps/frontend/src/hooks/useTodos.ts`: rapid repeated toggles / deletes on the same todo resolve to a single consistent end state (delete wins over in-flight toggle) per `spec.md` §Edge Cases ("Concurrent delete and complete", "Rapid repeated clicks")
-- [ ] T064 [P] Add a regression test `apps/frontend/test/useTodos.test.ts` (new case) for the concurrent-action scenario from T063: fire `toggleComplete` and `remove` back-to-back on the same id, assert the final state is "removed" with no error
-- [ ] T065 [P] Verify optimistic-rollback error surfaces are user-actionable (retry affordance on `ErrorState`, inline messages for create / toggle / setDueDate / remove) across all flows per FR-013 / SC-006
-- [ ] T066 Run `docker compose up --build` and walk through every step of `specs/001-todo-app-mvp/quickstart.md` §Verifying the App Against the Spec (all four user stories + cross-cutting checks: loading, error, rollback, responsive); log any gaps and fix before closing the phase
-- [ ] T067 [P] Run `npm test` in both `apps/backend` and `apps/frontend` and confirm all Vitest suites pass
+- [X] T060 [P] Write `README.md` at repo root with the one-command start (`docker compose up --build`) and a link to `specs/001-todo-app-mvp/quickstart.md` for the full developer guide
+- [X] T061 [P] Finalize responsive styles in `apps/frontend/src/styles.css` so the UI is fully operable from 320px → 1920px with no horizontal scroll and all controls reachable per FR-015 / SC-005
+- [X] T062 [P] Accessibility pass across `apps/frontend/src/components/TodoItem.tsx`, `TodoInput.tsx`, `DueDateField.tsx`, `EmptyState.tsx`, `LoadingState.tsx`, `ErrorState.tsx`: labels, roles, keyboard navigation, focus management — baseline WCAG 2.1 AA per `spec.md` §Assumptions
+- [X] T063 Harden concurrent-action correctness in `apps/frontend/src/hooks/useTodos.ts`: rapid repeated toggles / deletes on the same todo resolve to a single consistent end state (delete wins over in-flight toggle) per `spec.md` §Edge Cases ("Concurrent delete and complete", "Rapid repeated clicks")
+- [X] T064 [P] Add a regression test `apps/frontend/test/useTodos.test.ts` (new case) for the concurrent-action scenario from T063: fire `toggleComplete` and `remove` back-to-back on the same id, assert the final state is "removed" with no error
+- [X] T065 [P] Verify optimistic-rollback error surfaces are user-actionable (retry affordance on `ErrorState`, inline messages for create / toggle / setDueDate / remove) across all flows per FR-013 / SC-006
+- [X] T066 Run `docker compose up --build` and walk through every step of `specs/001-todo-app-mvp/quickstart.md` §Verifying the App Against the Spec (all four user stories + cross-cutting checks: loading, error, rollback, responsive); log any gaps and fix before closing the phase
+- [X] T067 [P] Run `npm test` in both `apps/backend` and `apps/frontend` and confirm all Vitest suites pass
 
 ---
 
