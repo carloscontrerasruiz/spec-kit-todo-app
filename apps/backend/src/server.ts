@@ -4,9 +4,10 @@ import { loadConfig, type Config } from "./config.js";
 import { AppError, type ErrorCode, statusForCode } from "./errors.js";
 import { bootstrapDb } from "./db/bootstrap.js";
 import { getPool } from "./db/pool.js";
-import { createTodoRepository } from "./todos/repository.js";
+import { createTodoRepository, type TodoRepository } from "./todos/repository.js";
 import todosRoutes from "./todos/routes.js";
 import {
+  createTodoRequestSchema,
   errorResponseSchema,
   todoResponseSchema,
   todoListResponseSchema,
@@ -15,6 +16,7 @@ import {
 export interface BuildAppOptions {
   config?: Config;
   skipDbBootstrap?: boolean;
+  repository?: TodoRepository;
 }
 
 export async function buildApp(
@@ -24,10 +26,23 @@ export async function buildApp(
 
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
+    // Fastify's default Ajv silently strips unknown props
+    // (`removeAdditional: true`). Our contract (OpenAPI
+    // `additionalProperties: false`) treats unknown props as a
+    // validation failure — flip removeAdditional off so Ajv reports them.
+    ajv: {
+      customOptions: {
+        removeAdditional: false,
+        coerceTypes: false,
+        useDefaults: true,
+        allErrors: false,
+      },
+    },
   });
 
   app.addSchema(todoResponseSchema);
   app.addSchema(todoListResponseSchema);
+  app.addSchema(createTodoRequestSchema);
   app.addSchema(errorResponseSchema);
 
   await app.register(cors, {
@@ -95,12 +110,17 @@ export async function buildApp(
     }),
   );
 
-  const pool = getPool(config);
-  if (options.skipDbBootstrap !== true) {
-    await bootstrapDb(pool);
+  let repository: TodoRepository;
+  if (options.repository !== undefined) {
+    repository = options.repository;
+  } else {
+    const pool = getPool(config);
+    if (options.skipDbBootstrap !== true) {
+      await bootstrapDb(pool);
+    }
+    repository = createTodoRepository(pool);
   }
 
-  const repository = createTodoRepository(pool);
   await app.register(todosRoutes, {
     prefix: "/api/v1/todos",
     repository,

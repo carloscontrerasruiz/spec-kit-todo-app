@@ -1,29 +1,45 @@
 import { EmptyState } from "./components/EmptyState";
 import { ErrorState } from "./components/ErrorState";
 import { LoadingState } from "./components/LoadingState";
+import { TodoInput } from "./components/TodoInput";
+import { TodoList } from "./components/TodoList";
 import { useTodos } from "./hooks/useTodos";
 
 export function App(): JSX.Element {
-  const { todos, status, error, refetch } = useTodos();
+  const { todos, status, error, refetch, create } = useTodos();
+
+  // TodoInput is rendered in every ready/empty branch so users can add a
+  // todo whether or not the list is populated. The loading/error branches
+  // intentionally hide input until the initial fetch settles.
+  async function handleCreate(description: string): Promise<void> {
+    try {
+      await create(description);
+    } catch {
+      // useTodos already surfaces the ApiError via state.error; swallow
+      // here so TodoInput's finally{} re-enables its submit button.
+    }
+  }
 
   let body: JSX.Element;
   if (status === "loading" || status === "idle") {
     body = <LoadingState />;
-  } else if (status === "error") {
+  } else if (status === "error" && todos.length === 0) {
     body = <ErrorState error={error} onRetry={() => void refetch()} />;
-  } else if (todos.length === 0) {
-    body = <EmptyState />;
   } else {
-    // List area is filled by US1 (T033) — until then, `ready` with a
-    // non-empty list is unreachable in the foundational shell.
     body = (
-      <ul className="todo-list" aria-label="Todos">
-        {todos.map((todo) => (
-          <li key={todo.id} className="todo-list__item">
-            {todo.description}
-          </li>
-        ))}
-      </ul>
+      <>
+        <TodoInput onCreate={handleCreate} />
+        {error !== null ? (
+          <p className="app__error" role="alert">
+            {error.message}
+          </p>
+        ) : null}
+        {todos.length === 0 ? (
+          <EmptyState />
+        ) : (
+          <TodoList todos={todos} />
+        )}
+      </>
     );
   }
 

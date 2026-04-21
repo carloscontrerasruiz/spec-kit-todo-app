@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, type Todo } from "../api/todos";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ApiError,
+  create as apiCreate,
+  list as apiList,
+  type Todo,
+} from "../api/todos";
 
 export type TodosStatus = "idle" | "loading" | "ready" | "error";
 
@@ -11,11 +16,27 @@ export interface UseTodosState {
 
 export interface UseTodosResult extends UseTodosState {
   refetch: () => Promise<void>;
+  create: (description: string) => Promise<void>;
 }
 
-// Skeleton owning the read-side state + refetch. User-story phases add
-// mutation methods (create in US1/T032, toggleComplete in US2/T041,
-// setDueDate in US4/T051, remove in US3/T058) by extending this module.
+function toApiError(err: unknown): ApiError {
+  if (err instanceof ApiError) return err;
+  return new ApiError(
+    "INTERNAL_ERROR",
+    err instanceof Error ? err.message : "unknown error",
+    0,
+  );
+}
+
+let tempCounter = 0;
+function nextTempId(): string {
+  tempCounter += 1;
+  return `temp-${Date.now()}-${tempCounter}`;
+}
+
+// US1 (T032): owns read state (via refetch) + optimistic create with
+// rollback per FR-010 / FR-014 / SC-003. Later stories add toggleComplete
+// (US2/T041), setDueDate (US4/T051), remove (US3/T058).
 export function useTodos(): UseTodosResult {
   const [state, setState] = useState<UseTodosState>({
     todos: [],
@@ -23,25 +44,74 @@ export function useTodos(): UseTodosResult {
     error: null,
   });
 
-  const refetch = useCallback(async () => {
-    setState((prev) => ({ ...prev, status: "loading", error: null }));
-    try {
-      // NOTE: the concrete list() API wrapper is introduced by US1 (T028).
-      // Until then, the foundational shell simply reports an empty list so
-      // EmptyState can render end-to-end for manual verification of Phase 2.
-      setState({ todos: [], status: "ready", error: null });
-    } catch (err) {
-      const apiError =
-        err instanceof ApiError
-          ? err
-          : new ApiError(
-              "INTERNAL_ERROR",
-              err instanceof Error ? err.message : "unknown error",
-              0,
-            );
-      setState((prev) => ({ ...prev, status: "error", error: apiError }));
-    }
+  // Guard against state updates after unmount (StrictMode double-invokes
+  // effects in dev; rapid optimistic mutations could otherwise race).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
+
+  const safeSet = useCallback(
+    (updater: (prev: UseTodosState) => UseTodosState) => {
+      if (!mounted.current) return;
+      setState(updater);
+    },
+    [],
+  );
+
+  const refetch = useCallback(async () => {
+    safeSet((prev) => ({ ...prev, status: "loading", error: null }));
+    try {
+      const todos = await apiList();
+      safeSet(() => ({ todos, status: "ready", error: null }));
+    } catch (err) {
+      const apiError = toApiError(err);
+      safeSet((prev) => ({ ...prev, status: "error", error: apiError }));
+    }
+  }, [safeSet]);
+
+  const create = useCallback(
+    async (description: string) => {
+      const trimmed = description.trim();
+      if (trimmed.length === 0) return;
+
+      const tempId = nextTempId();
+      const optimistic: Todo = {
+        id: tempId,
+        description: trimmed,
+        completed: false,
+        createdAt: new Date().toISOString(),
+        dueDate: null,
+      };
+
+      safeSet((prev) => ({
+        todos: [optimistic, ...prev.todos],
+        status: "ready",
+        error: null,
+      }));
+
+      try {
+        const created = await apiCreate({ description: trimmed });
+        safeSet((prev) => ({
+          todos: prev.todos.map((t) => (t.id === tempId ? created : t)),
+          status: "ready",
+          error: null,
+        }));
+      } catch (err) {
+        const apiError = toApiError(err);
+        safeSet((prev) => ({
+          todos: prev.todos.filter((t) => t.id !== tempId),
+          status: prev.status === "error" ? "error" : "ready",
+          error: apiError,
+        }));
+        throw apiError;
+      }
+    },
+    [safeSet],
+  );
 
   useEffect(() => {
     void refetch();
@@ -52,5 +122,6 @@ export function useTodos(): UseTodosResult {
     status: state.status,
     error: state.error,
     refetch,
+    create,
   };
 }

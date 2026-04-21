@@ -29,7 +29,11 @@ services:
       dockerfile: apps/backend/Dockerfile
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://todo:todo@db:5432/todo}
+      # Build DATABASE_URL from Postgres vars with `db` hardcoded as the host.
+      # Do NOT read DATABASE_URL from the host .env — that file is tuned for
+      # local Node runs (`localhost:5432`) and would break container-to-db
+      # networking where the service is reachable as `db`.
+      DATABASE_URL: postgres://${POSTGRES_USER:-todo}:${POSTGRES_PASSWORD:-todo}@db:5432/${POSTGRES_DB:-todo}
       PORT: "3000"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}

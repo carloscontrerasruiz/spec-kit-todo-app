@@ -98,3 +98,21 @@ export async function request<T>(
     );
   }
 }
+
+// T028 (US1): Typed wrappers for GET / POST /api/v1/todos.
+// US4 (T050) extends create() to accept dueDate, US2/US4 add toggle() +
+// setDueDate(), and US3 adds remove().
+export interface CreateTodoInput {
+  description: string;
+}
+
+export async function list(): Promise<Todo[]> {
+  return request<Todo[]>("/todos");
+}
+
+export async function create(input: CreateTodoInput): Promise<Todo> {
+  return request<Todo>("/todos", {
+    method: "POST",
+    body: JSON.stringify({ description: input.description }),
+  });
+}

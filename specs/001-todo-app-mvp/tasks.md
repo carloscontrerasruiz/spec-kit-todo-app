@@ -89,20 +89,20 @@ Monorepo with npm workspaces (`plan.md` §Project Structure):
 
 ### Tests for User Story 1 ⚠️ (write first, ensure they FAIL before T025–T028)
 
-- [ ] T024 [P] [US1] Author `apps/backend/test/todos.routes.test.ts` with contract tests for `GET /api/v1/todos` (empty list returns `200 []`; with seeded rows returns ordered list) and `POST /api/v1/todos` (happy path returns `201` with `Location` header matching `/api/v1/todos/<uuid>` and a body conforming to `Todo`; empty/whitespace description → `400 VALIDATION_ERROR` with `details.field = "description"`; >500 chars → `400 VALIDATION_ERROR`) using `fastify.inject()`
+- [X] T024 [P] [US1] Author `apps/backend/test/todos.routes.test.ts` with contract tests for `GET /api/v1/todos` (empty list returns `200 []`; with seeded rows returns ordered list) and `POST /api/v1/todos` (happy path returns `201` with `Location` header matching `/api/v1/todos/<uuid>` and a body conforming to `Todo`; empty/whitespace description → `400 VALIDATION_ERROR` with `details.field = "description"`; >500 chars → `400 VALIDATION_ERROR`) using `fastify.inject()`
 
 ### Implementation for User Story 1
 
-- [ ] T025 [US1] Add `CreateTodoRequest` (description only at this phase) to `apps/backend/src/todos/schemas.ts` with `additionalProperties: false`, `minLength: 1`, `maxLength: 500` — mirrors `CreateTodoRequest` in the OpenAPI contract minus `dueDate` (added in US4)
-- [ ] T026 [US1] Implement `list()` and `create({ description })` in `apps/backend/src/todos/repository.ts`: `SELECT ... ORDER BY created_at DESC, id DESC` and parameterized `INSERT INTO todos (description) VALUES ($1) RETURNING *` (server fills `id`, `created_at`, defaults `completed=false`, `due_date=NULL`); trim description server-side before insert and re-validate length to back up Ajv per `data-model.md` §Validation Rules
-- [ ] T027 [US1] Implement `GET /api/v1/todos` and `POST /api/v1/todos` handlers in `apps/backend/src/todos/routes.ts` using the schemas from T014 + T025 and the repo from T026; on create, set `Location: /api/v1/todos/<id>` header and return 201 with the created `Todo`
-- [ ] T028 [P] [US1] Extend `apps/frontend/src/api/todos.ts` with `list(): Promise<Todo[]>` and `create({ description }): Promise<Todo>` wrappers using the T017 `request` helper
-- [ ] T029 [P] [US1] Author `apps/frontend/src/components/TodoItem.tsx` rendering `description` + `createdAt` (no complete/delete/due-date controls yet; those land in their story phases)
-- [ ] T030 [P] [US1] Author `apps/frontend/src/components/TodoList.tsx` rendering a `Todo[]` via `TodoItem`
-- [ ] T031 [P] [US1] Author `apps/frontend/src/components/TodoInput.tsx` with a controlled text field + submit button; disables submit when the trimmed value is empty; enforces a 500-char cap client-side with a user-facing message per FR-016
-- [ ] T032 [US1] Extend `apps/frontend/src/hooks/useTodos.ts` with `list()` (invoked on mount and from `refetch`) and `create(description)` implementing optimistic add (synthetic temp id + server `created_at` placeholder) with rollback on non-2xx per FR-010 / FR-014 / SC-003
-- [ ] T033 [US1] Wire `TodoList` + `TodoInput` into `apps/frontend/src/App.tsx` so the `ready` branch renders them and the `EmptyState` branch renders when the list is empty
-- [ ] T034 [P] [US1] Author `apps/frontend/test/useTodos.test.ts` covering initial load (empty + populated via mocked fetch), optimistic create success (temp id swapped for server id), and optimistic create rollback on 500 (list returns to pre-action state + error surfaced)
+- [X] T025 [US1] Add `CreateTodoRequest` (description only at this phase) to `apps/backend/src/todos/schemas.ts` with `additionalProperties: false`, `minLength: 1`, `maxLength: 500` — mirrors `CreateTodoRequest` in the OpenAPI contract minus `dueDate` (added in US4)
+- [X] T026 [US1] Implement `list()` and `create({ description })` in `apps/backend/src/todos/repository.ts`: `SELECT ... ORDER BY created_at DESC, id DESC` and parameterized `INSERT INTO todos (description) VALUES ($1) RETURNING *` (server fills `id`, `created_at`, defaults `completed=false`, `due_date=NULL`); trim description server-side before insert and re-validate length to back up Ajv per `data-model.md` §Validation Rules
+- [X] T027 [US1] Implement `GET /api/v1/todos` and `POST /api/v1/todos` handlers in `apps/backend/src/todos/routes.ts` using the schemas from T014 + T025 and the repo from T026; on create, set `Location: /api/v1/todos/<id>` header and return 201 with the created `Todo`
+- [X] T028 [P] [US1] Extend `apps/frontend/src/api/todos.ts` with `list(): Promise<Todo[]>` and `create({ description }): Promise<Todo>` wrappers using the T017 `request` helper
+- [X] T029 [P] [US1] Author `apps/frontend/src/components/TodoItem.tsx` rendering `description` + `createdAt` (no complete/delete/due-date controls yet; those land in their story phases)
+- [X] T030 [P] [US1] Author `apps/frontend/src/components/TodoList.tsx` rendering a `Todo[]` via `TodoItem`
+- [X] T031 [P] [US1] Author `apps/frontend/src/components/TodoInput.tsx` with a controlled text field + submit button; disables submit when the trimmed value is empty; enforces a 500-char cap client-side with a user-facing message per FR-016
+- [X] T032 [US1] Extend `apps/frontend/src/hooks/useTodos.ts` with `list()` (invoked on mount and from `refetch`) and `create(description)` implementing optimistic add (synthetic temp id + server `created_at` placeholder) with rollback on non-2xx per FR-010 / FR-014 / SC-003
+- [X] T033 [US1] Wire `TodoList` + `TodoInput` into `apps/frontend/src/App.tsx` so the `ready` branch renders them and the `EmptyState` branch renders when the list is empty
+- [X] T034 [P] [US1] Author `apps/frontend/test/useTodos.test.ts` covering initial load (empty + populated via mocked fetch), optimistic create success (temp id swapped for server id), and optimistic create rollback on 500 (list returns to pre-action state + error surfaced)
 
 **Checkpoint**: Story 1 is fully functional. Running `docker compose up --build` lets a user capture and see todos end-to-end; refresh preserves them; empty/loading/error states are all reachable. This is the shippable MVP.
 

@@ -52,25 +52,43 @@ export interface TodoRepository {
   remove(id: string): Promise<void>;
 }
 
-// Each method is stubbed here; user-story phases replace the body with
-// real SQL (T026, T037, T045, T054). Throwing NOT_IMPLEMENTED surfaces any
-// accidental wiring-up before the matching phase lands.
+// User-story phases replace each stub with real SQL — US1 lands list+create
+// here (T026), US2 adds update (T037), US4 extends create/update for
+// dueDate (T045), and US3 adds remove (T054). Stubs that are not yet
+// implemented throw INTERNAL_ERROR so accidental wiring fails loudly.
 export function createTodoRepository(pool: pg.Pool): TodoRepository {
-  void pool;
   return {
     async list() {
-      throw new AppError(
-        "INTERNAL_ERROR",
-        "repository.list not implemented yet (US1 / T026)",
+      const { rows } = await pool.query<TodoRow>(
+        `SELECT id, description, completed, created_at, due_date
+           FROM todos
+          ORDER BY created_at DESC, id DESC`,
       );
+      return rows.map(rowToTodo);
     },
-    async create(_input: CreateTodoInput) {
-      void _input;
-      throw new AppError(
-        "INTERNAL_ERROR",
-        "repository.create not implemented yet (US1 / T026)",
+
+    async create(input: CreateTodoInput) {
+      const trimmed = input.description.trim();
+      if (trimmed.length < 1 || trimmed.length > 500) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "description must be a non-empty string (max 500 chars)",
+          { field: "description" },
+        );
+      }
+      const { rows } = await pool.query<TodoRow>(
+        `INSERT INTO todos (description)
+              VALUES ($1)
+           RETURNING id, description, completed, created_at, due_date`,
+        [trimmed],
       );
+      const row = rows[0];
+      if (row === undefined) {
+        throw new AppError("INTERNAL_ERROR", "insert returned no row");
+      }
+      return rowToTodo(row);
     },
+
     async update(_id: string, _patch: UpdateTodoInput) {
       void _id;
       void _patch;
@@ -79,6 +97,7 @@ export function createTodoRepository(pool: pg.Pool): TodoRepository {
         "repository.update not implemented yet (US2 / T037)",
       );
     },
+
     async remove(_id: string) {
       void _id;
       throw new AppError(

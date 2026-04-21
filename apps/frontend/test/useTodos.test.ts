@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { useTodos } from "../src/hooks/useTodos";
+import type { Todo } from "../src/api/todos";
+
+// useTodos talks to the backend via the module-level `request` helper in
+// src/api/todos.ts, which calls global fetch(). We mock fetch directly so
+// the hook is exercised exactly as it runs in the browser, end-to-end
+// through the api wrappers.
+
+function jsonResponse(status: number, body: unknown, init: ResponseInit = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+    ...init,
+  });
+}
+
+const fetchMock = vi.fn<Parameters<typeof fetch>, ReturnType<typeof fetch>>();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function seeded(): Todo[] {
+  return [
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      description: "Buy milk",
+      completed: false,
+      createdAt: "2026-04-21T13:17:42.123Z",
+      dueDate: null,
+    },
+  ];
+}
+
+describe("useTodos", () => {
+  it("loads an empty list on mount", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, []));
+
+    const { result } = renderHook(() => useTodos());
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+    expect(result.current.todos).toEqual([]);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("loads a populated list on mount", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+
+    const { result } = renderHook(() => useTodos());
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("ready");
+    });
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0]!.description).toBe("Buy milk");
+  });
+
+  it("optimistic create: temp id is swapped for the server id on success", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, []));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(201, {
+        id: "00000000-0000-4000-8000-00000000dead",
+        description: "Write tests",
+        completed: false,
+        createdAt: "2026-04-22T10:00:00.000Z",
+        dueDate: null,
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await result.current.create("Write tests");
+    });
+
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0]!.id).toBe(
+      "00000000-0000-4000-8000-00000000dead",
+    );
+    expect(result.current.todos[0]!.description).toBe("Write tests");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("optimistic create: rolls back and surfaces error when the server returns 500", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(500, {
+        error: { code: "INTERNAL_ERROR", message: "boom" },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos).toHaveLength(1);
+
+    await act(async () => {
+      await expect(result.current.create("Will fail")).rejects.toMatchObject({
+        code: "INTERNAL_ERROR",
+      });
+    });
+
+    // Post-rollback, the list matches the pre-action state (seeded todo
+    // only — the optimistic entry is removed).
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0]!.description).toBe("Buy milk");
+    expect(result.current.error?.code).toBe("INTERNAL_ERROR");
+    expect(result.current.error?.message).toBe("boom");
+  });
+
+  it("trims description and skips the network call for whitespace-only input", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, []));
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await result.current.create("   \t   ");
+    });
+
+    expect(result.current.todos).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

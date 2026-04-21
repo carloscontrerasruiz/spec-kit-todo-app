@@ -28,6 +28,18 @@ export const todoListResponseSchema = {
   items: { $ref: "Todo#" },
 } as const;
 
+// T025: Request schema for POST /api/v1/todos (US1 v1.0).
+// `dueDate` is added by US4 (T044) — omitted here on purpose.
+export const createTodoRequestSchema = {
+  $id: "CreateTodoRequest",
+  type: "object",
+  additionalProperties: false,
+  required: ["description"],
+  properties: {
+    description: { type: "string", minLength: 1, maxLength: 500 },
+  },
+} as const;
+
 export const errorResponseSchema = {
   $id: "Error",
   type: "object",
