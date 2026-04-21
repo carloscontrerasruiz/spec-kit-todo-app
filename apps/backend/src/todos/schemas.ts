@@ -28,8 +28,11 @@ export const todoListResponseSchema = {
   items: { $ref: "Todo#" },
 } as const;
 
-// T025: Request schema for POST /api/v1/todos (US1 v1.0).
-// `dueDate` is added by US4 (T044) — omitted here on purpose.
+// T025 + T044: Request schema for POST /api/v1/todos. `description` is
+// required; `dueDate` is optional-nullable per US4 and mirrors
+// CreateTodoRequest in openapi.yaml exactly. Note: the pattern only
+// rejects malformed strings — non-existent calendar days (e.g.
+// 2026-02-30) are rejected in the route layer (see routes.ts).
 export const createTodoRequestSchema = {
   $id: "CreateTodoRequest",
   type: "object",
@@ -37,13 +40,16 @@ export const createTodoRequestSchema = {
   required: ["description"],
   properties: {
     description: { type: "string", minLength: 1, maxLength: 500 },
+    dueDate: {
+      type: ["string", "null"],
+      pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+    },
   },
 } as const;
 
-// T036: Request schema for PATCH /api/v1/todos/:id (US2 v1.0).
-// Only `completed` is mutable in v1.0; US4 (T044) adds `dueDate`.
-// `minProperties: 1` rejects empty bodies per the contract's requirement
-// that the update body include at least one mutable field.
+// T036 + T044: Request schema for PATCH /api/v1/todos/:id. Must include
+// at least one of `completed` or `dueDate` (minProperties: 1). Send
+// `dueDate: null` to clear an existing date.
 export const updateTodoRequestSchema = {
   $id: "UpdateTodoRequest",
   type: "object",
@@ -51,6 +57,10 @@ export const updateTodoRequestSchema = {
   minProperties: 1,
   properties: {
     completed: { type: "boolean" },
+    dueDate: {
+      type: ["string", "null"],
+      pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+    },
   },
 } as const;
 

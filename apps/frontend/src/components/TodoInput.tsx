@@ -1,19 +1,25 @@
 import { useId, useState, type FormEvent } from "react";
+import { DueDateField } from "./DueDateField";
 
 export interface TodoInputProps {
-  onCreate: (description: string) => Promise<void> | void;
+  onCreate: (
+    description: string,
+    dueDate: string | null,
+  ) => Promise<void> | void;
   disabled?: boolean;
 }
 
 const MAX_LENGTH = 500;
 
-// US1 (T031): a controlled description input + submit button. Submit is
-// disabled when the trimmed value is empty (FR-002) and the 500-char cap
-// (FR-016) is enforced client-side with a visible message. US4 (T048)
-// embeds a DueDateField alongside the description input.
+// US1 (T031) + US4 (T048): a controlled description input + submit button,
+// now with an embedded DueDateField for optional creation-time scheduling.
+// Submit is disabled when the trimmed description is empty (FR-002) and
+// the 500-char cap (FR-016) is enforced client-side with a visible message.
 export function TodoInput({ onCreate, disabled }: TodoInputProps): JSX.Element {
   const inputId = useId();
+  const dueDateId = `${inputId}-due-date`;
   const [value, setValue] = useState("");
+  const [dueDate, setDueDate] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const trimmed = value.trim();
@@ -25,8 +31,9 @@ export function TodoInput({ onCreate, disabled }: TodoInputProps): JSX.Element {
     if (!canSubmit) return;
     setSubmitting(true);
     try {
-      await onCreate(trimmed);
+      await onCreate(trimmed, dueDate);
       setValue("");
+      setDueDate(null);
     } finally {
       setSubmitting(false);
     }
@@ -58,6 +65,13 @@ export function TodoInput({ onCreate, disabled }: TodoInputProps): JSX.Element {
           Add
         </button>
       </div>
+      <DueDateField
+        id={dueDateId}
+        label="Due date (optional)"
+        value={dueDate}
+        onChange={setDueDate}
+        disabled={submitting || disabled === true}
+      />
       {tooLong ? (
         <p id={`${inputId}-error`} className="todo-input__error" role="alert">
           Description must be {MAX_LENGTH} characters or fewer.

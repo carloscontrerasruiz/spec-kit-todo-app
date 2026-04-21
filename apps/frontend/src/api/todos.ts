@@ -99,11 +99,11 @@ export async function request<T>(
   }
 }
 
-// T028 (US1): Typed wrappers for GET / POST /api/v1/todos.
-// US4 (T050) extends create() to accept dueDate, US2/US4 add toggle() +
-// setDueDate(), and US3 adds remove().
+// T028 (US1) + T050 (US4): Typed wrappers for /api/v1/todos.
+// create() accepts an optional dueDate (YYYY-MM-DD string or null).
 export interface CreateTodoInput {
   description: string;
+  dueDate?: string | null;
 }
 
 export async function list(): Promise<Todo[]> {
@@ -111,17 +111,34 @@ export async function list(): Promise<Todo[]> {
 }
 
 export async function create(input: CreateTodoInput): Promise<Todo> {
+  const body: { description: string; dueDate?: string | null } = {
+    description: input.description,
+  };
+  if (input.dueDate !== undefined) {
+    body.dueDate = input.dueDate;
+  }
   return request<Todo>("/todos", {
     method: "POST",
-    body: JSON.stringify({ description: input.description }),
+    body: JSON.stringify(body),
   });
 }
 
-// T040 (US2): PATCH /api/v1/todos/:id with { completed }. US4 (T050) adds
-// setDueDate(id, dueDate) against the same endpoint.
+// T040 (US2): PATCH /api/v1/todos/:id with { completed }.
 export async function toggle(id: string, completed: boolean): Promise<Todo> {
   return request<Todo>(`/todos/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify({ completed }),
+  });
+}
+
+// T050 (US4): PATCH /api/v1/todos/:id with { dueDate }. Send `null` to
+// clear an existing due date; send a YYYY-MM-DD string to set one.
+export async function setDueDate(
+  id: string,
+  dueDate: string | null,
+): Promise<Todo> {
+  return request<Todo>(`/todos/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ dueDate }),
   });
 }

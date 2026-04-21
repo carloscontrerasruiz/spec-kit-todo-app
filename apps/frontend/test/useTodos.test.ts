@@ -183,4 +183,150 @@ describe("useTodos", () => {
     expect(result.current.error?.code).toBe("INTERNAL_ERROR");
     expect(result.current.error?.message).toBe("boom");
   });
+
+  // T052 (US4): due-date flows cover create-with-dueDate happy path,
+  // setDueDate set/clear optimistic success, setDueDate rollback on
+  // VALIDATION_ERROR, and create rollback when the server rejects a
+  // dueDate value per FR-024 / FR-014.
+
+  it("optimistic create-with-dueDate: sends dueDate and echoes server value on success", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, []));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(201, {
+        id: "00000000-0000-4000-8000-0000000000c1",
+        description: "Dentist",
+        completed: false,
+        createdAt: "2026-04-22T10:00:00.000Z",
+        dueDate: "2026-04-30",
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await result.current.create("Dentist", "2026-04-30");
+    });
+
+    expect(result.current.todos).toHaveLength(1);
+    expect(result.current.todos[0]!.dueDate).toBe("2026-04-30");
+    expect(result.current.error).toBeNull();
+
+    const postCall = fetchMock.mock.calls[1]!;
+    const postInit = postCall[1] as RequestInit;
+    expect(postInit.method).toBe("POST");
+    expect(postInit.body).toBe(
+      JSON.stringify({ description: "Dentist", dueDate: "2026-04-30" }),
+    );
+  });
+
+  it("optimistic setDueDate: updates the field and reconciles with the server echo", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { ...initial[0]!, dueDate: "2026-05-15" }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos[0]!.dueDate).toBeNull();
+
+    await act(async () => {
+      await result.current.setDueDate(initial[0]!.id, "2026-05-15");
+    });
+
+    expect(result.current.todos[0]!.dueDate).toBe("2026-05-15");
+    expect(result.current.error).toBeNull();
+
+    const patchCall = fetchMock.mock.calls[1]!;
+    const patchInit = patchCall[1] as RequestInit;
+    expect(patchInit.method).toBe("PATCH");
+    expect(patchInit.body).toBe(JSON.stringify({ dueDate: "2026-05-15" }));
+  });
+
+  it("optimistic setDueDate: clearing to null round-trips through the server", async () => {
+    const seedWithDate: Todo[] = [
+      {
+        id: "00000000-0000-4000-8000-0000000000c2",
+        description: "Scheduled",
+        completed: false,
+        createdAt: "2026-04-21T13:17:42.123Z",
+        dueDate: "2026-05-15",
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, seedWithDate));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { ...seedWithDate[0]!, dueDate: null }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos[0]!.dueDate).toBe("2026-05-15");
+
+    await act(async () => {
+      await result.current.setDueDate(seedWithDate[0]!.id, null);
+    });
+
+    expect(result.current.todos[0]!.dueDate).toBeNull();
+    expect(result.current.error).toBeNull();
+
+    const patchCall = fetchMock.mock.calls[1]!;
+    const patchInit = patchCall[1] as RequestInit;
+    expect(patchInit.body).toBe(JSON.stringify({ dueDate: null }));
+  });
+
+  it("optimistic setDueDate: rolls back on 400 VALIDATION_ERROR and surfaces the error", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "dueDate is not a valid calendar date",
+          details: { field: "dueDate" },
+        },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos[0]!.dueDate).toBeNull();
+
+    await act(async () => {
+      await expect(
+        result.current.setDueDate(initial[0]!.id, "2026-02-30"),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    });
+
+    // Post-rollback, dueDate is back to null.
+    expect(result.current.todos[0]!.dueDate).toBeNull();
+    expect(result.current.error?.code).toBe("VALIDATION_ERROR");
+    expect(result.current.error?.details?.field).toBe("dueDate");
+  });
+
+  it("optimistic create: rolls back when the server rejects an invalid dueDate", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, []));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(400, {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "dueDate is not a valid calendar date",
+          details: { field: "dueDate" },
+        },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+
+    await act(async () => {
+      await expect(
+        result.current.create("Fake day", "2026-02-30"),
+      ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    });
+
+    expect(result.current.todos).toEqual([]);
+    expect(result.current.error?.code).toBe("VALIDATION_ERROR");
+    expect(result.current.error?.details?.field).toBe("dueDate");
+  });
 });

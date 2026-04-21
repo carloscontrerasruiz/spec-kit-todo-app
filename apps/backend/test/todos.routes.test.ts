@@ -345,3 +345,137 @@ describe("PATCH /api/v1/todos/:id", () => {
     expect(body.error.details?.field).toBe("completed");
   });
 });
+
+// T043 (US4): contract tests for the dueDate field on POST + PATCH.
+// Validates the shape that US4 layers on top of the v1.0 contract:
+//   - dueDate is optional on create; omission and null both persist as null
+//   - malformed dueDate strings are rejected at Ajv layer via pattern
+//   - non-existent calendar days (e.g. 2026-02-30) are rejected in the
+//     route layer before the repository runs, mapped to VALIDATION_ERROR
+//     with details.field = "dueDate"
+//   - PATCH can set a new dueDate and can also clear one with dueDate: null
+describe("Todos routes — dueDate (US4)", () => {
+  let app: FastifyInstance;
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("POST accepts a valid dueDate and echoes it back on 201", async () => {
+    app = await build(createFakeRepo());
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/todos",
+      payload: { description: "Dentist", dueDate: "2026-04-30" },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json() as Todo;
+    expect(body.dueDate).toBe("2026-04-30");
+  });
+
+  it("POST with dueDate: null returns 201 and stores null", async () => {
+    app = await build(createFakeRepo());
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/todos",
+      payload: { description: "Open-ended", dueDate: null },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json() as Todo;
+    expect(body.dueDate).toBeNull();
+  });
+
+  it("POST with malformed dueDate (wrong separator) returns 400 VALIDATION_ERROR on dueDate", async () => {
+    app = await build(createFakeRepo());
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/todos",
+      payload: { description: "Bad format", dueDate: "2026/04/30" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as {
+      error: { code: string; details?: { field?: string } };
+    };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details?.field).toBe("dueDate");
+  });
+
+  it("POST with a non-existent calendar day returns 400 VALIDATION_ERROR on dueDate", async () => {
+    app = await build(createFakeRepo());
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/todos",
+      payload: { description: "Fake day", dueDate: "2026-02-30" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as {
+      error: { code: string; details?: { field?: string } };
+    };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details?.field).toBe("dueDate");
+  });
+
+  it("PATCH setting a new dueDate returns 200 with updated Todo", async () => {
+    const seed: Todo = {
+      id: "00000000-0000-4000-8000-0000000000b1",
+      description: "Schedule me",
+      completed: false,
+      createdAt: "2026-04-21T10:00:00.000Z",
+      dueDate: null,
+    };
+    app = await build(createFakeRepo({ seed: [seed] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seed.id}`,
+      payload: { dueDate: "2026-05-15" },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as Todo;
+    expect(body.dueDate).toBe("2026-05-15");
+  });
+
+  it("PATCH with dueDate: null clears the field (subsequent GET shows null)", async () => {
+    const seed: Todo = {
+      id: "00000000-0000-4000-8000-0000000000b2",
+      description: "Clear me",
+      completed: false,
+      createdAt: "2026-04-21T10:00:00.000Z",
+      dueDate: "2026-05-15",
+    };
+    app = await build(createFakeRepo({ seed: [seed] }));
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seed.id}`,
+      payload: { dueDate: null },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect((patch.json() as Todo).dueDate).toBeNull();
+
+    const list = await app.inject({ method: "GET", url: "/api/v1/todos" });
+    const rows = list.json() as Todo[];
+    expect(rows.find((t) => t.id === seed.id)?.dueDate).toBeNull();
+  });
+
+  it("PATCH with malformed dueDate returns 400 VALIDATION_ERROR on dueDate", async () => {
+    const seed: Todo = {
+      id: "00000000-0000-4000-8000-0000000000b3",
+      description: "x",
+      completed: false,
+      createdAt: "2026-04-21T10:00:00.000Z",
+      dueDate: null,
+    };
+    app = await build(createFakeRepo({ seed: [seed] }));
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/todos/${seed.id}`,
+      payload: { dueDate: "not-a-date" },
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as {
+      error: { code: string; details?: { field?: string } };
+    };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+    expect(body.error.details?.field).toBe("dueDate");
+  });
+});

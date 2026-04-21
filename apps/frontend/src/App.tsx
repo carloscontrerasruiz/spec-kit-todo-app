@@ -6,14 +6,25 @@ import { TodoList } from "./components/TodoList";
 import { useTodos } from "./hooks/useTodos";
 
 export function App(): JSX.Element {
-  const { todos, status, error, refetch, create, toggleComplete } = useTodos();
+  const {
+    todos,
+    status,
+    error,
+    refetch,
+    create,
+    toggleComplete,
+    setDueDate,
+  } = useTodos();
 
   // TodoInput is rendered in every ready/empty branch so users can add a
   // todo whether or not the list is populated. The loading/error branches
   // intentionally hide input until the initial fetch settles.
-  async function handleCreate(description: string): Promise<void> {
+  async function handleCreate(
+    description: string,
+    dueDate: string | null,
+  ): Promise<void> {
     try {
-      await create(description);
+      await create(description, dueDate);
     } catch {
       // useTodos already surfaces the ApiError via state.error; swallow
       // here so TodoInput's finally{} re-enables its submit button.
@@ -30,6 +41,17 @@ export function App(): JSX.Element {
       // useTodos surfaces the error through state.error and rolls the
       // optimistic flip back; swallow here so the checkbox change handler
       // doesn't produce an unhandled rejection in the console.
+    }
+  }
+
+  async function handleSetDueDate(
+    id: string,
+    dueDate: string | null,
+  ): Promise<void> {
+    try {
+      await setDueDate(id, dueDate);
+    } catch {
+      // useTodos rolls back + surfaces the ApiError via state.error.
     }
   }
 
@@ -50,7 +72,11 @@ export function App(): JSX.Element {
         {todos.length === 0 ? (
           <EmptyState />
         ) : (
-          <TodoList todos={todos} onToggleComplete={handleToggleComplete} />
+          <TodoList
+            todos={todos}
+            onToggleComplete={handleToggleComplete}
+            onSetDueDate={handleSetDueDate}
+          />
         )}
       </>
     );

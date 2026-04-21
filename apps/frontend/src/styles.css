@@ -210,6 +210,44 @@ button {
   color: var(--color-text-muted);
 }
 
+.todo-item__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.todo-item__due-date {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.8125rem;
+  flex-wrap: wrap;
+}
+
+.todo-item__due-date-value {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.todo-item__due-date-empty {
+  color: var(--color-text-muted);
+}
+
+.todo-item__due-date-edit {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 2px var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--color-primary);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.todo-item__due-date-edit:hover {
+  background: #eef3fd;
+  border-color: var(--color-primary);
+}
+
 .todo-item--completed .todo-item__description {
   text-decoration: line-through;
   color: var(--color-text-muted);
@@ -280,6 +318,59 @@ button {
   margin: 0;
   color: var(--color-danger);
   font-size: 0.875rem;
+}
+
+.due-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.due-date-field__label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.due-date-field__row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.due-date-field__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--color-text);
+}
+
+.due-date-field__input:focus {
+  border-color: var(--color-primary);
+}
+
+.due-date-field__clear {
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.due-date-field__clear:hover:not(:disabled) {
+  background: #f1f3f6;
+  border-color: var(--color-text-muted);
+}
+
+.due-date-field__clear:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .app__error {

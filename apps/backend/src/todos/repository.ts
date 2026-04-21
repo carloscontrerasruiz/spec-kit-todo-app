@@ -52,6 +52,23 @@ export interface TodoRepository {
   remove(id: string): Promise<void>;
 }
 
+// Postgres surfaces malformed / out-of-range dates through SQLSTATE
+// 22007 (invalid_datetime_format) and 22008 (datetime_field_overflow).
+// Map both to a user-facing VALIDATION_ERROR anchored on the dueDate
+// field per data-model.md §Validation Rules FR-024. Non-date errors are
+// re-thrown untouched so the global error handler can log them.
+function mapDateError(err: unknown): unknown {
+  const code = (err as { code?: unknown })?.code;
+  if (code === "22007" || code === "22008") {
+    return new AppError(
+      "VALIDATION_ERROR",
+      "dueDate is not a valid calendar date",
+      { field: "dueDate" },
+    );
+  }
+  return err;
+}
+
 // User-story phases replace each stub with real SQL — US1 lands list+create
 // here (T026), US2 adds update (T037), US4 extends create/update for
 // dueDate (T045), and US3 adds remove (T054). Stubs that are not yet
@@ -76,17 +93,22 @@ export function createTodoRepository(pool: pg.Pool): TodoRepository {
           { field: "description" },
         );
       }
-      const { rows } = await pool.query<TodoRow>(
-        `INSERT INTO todos (description)
-              VALUES ($1)
-           RETURNING id, description, completed, created_at, due_date`,
-        [trimmed],
-      );
-      const row = rows[0];
-      if (row === undefined) {
-        throw new AppError("INTERNAL_ERROR", "insert returned no row");
+      const dueDate = input.dueDate ?? null;
+      try {
+        const { rows } = await pool.query<TodoRow>(
+          `INSERT INTO todos (description, due_date)
+                VALUES ($1, $2)
+             RETURNING id, description, completed, created_at, due_date`,
+          [trimmed, dueDate],
+        );
+        const row = rows[0];
+        if (row === undefined) {
+          throw new AppError("INTERNAL_ERROR", "insert returned no row");
+        }
+        return rowToTodo(row);
+      } catch (err) {
+        throw mapDateError(err);
       }
-      return rowToTodo(row);
     },
 
     async update(id: string, patch: UpdateTodoInput) {
@@ -119,7 +141,15 @@ export function createTodoRepository(pool: pg.Pool): TodoRepository {
          WHERE id = ${idParam}
          RETURNING id, description, completed, created_at, due_date
       `;
-      const { rows, rowCount } = await pool.query<TodoRow>(sql, values);
+      let rows: TodoRow[];
+      let rowCount: number | null;
+      try {
+        const result = await pool.query<TodoRow>(sql, values);
+        rows = result.rows;
+        rowCount = result.rowCount;
+      } catch (err) {
+        throw mapDateError(err);
+      }
       if (rowCount === 0 || rows[0] === undefined) {
         throw new AppError("NOT_FOUND", "todo not found");
       }

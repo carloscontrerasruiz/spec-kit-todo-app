@@ -1,22 +1,50 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { Todo } from "../api/todos";
+import { DueDateField } from "./DueDateField";
 
 export interface TodoItemProps {
   todo: Todo;
   onToggleComplete?: (id: string, completed: boolean) => void | Promise<void>;
+  onSetDueDate?: (id: string, dueDate: string | null) => void | Promise<void>;
   disabled?: boolean;
 }
 
+// Formats a YYYY-MM-DD string as a user-facing locale date. Parsing in
+// UTC avoids off-by-one rendering that comes from the browser localizing
+// "2026-04-30" as midnight-local (which can print the previous day in
+// negative-UTC offsets).
+function formatDueDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) return value;
+  const date = new Date(
+    Date.UTC(
+      Number.parseInt(match[1]!, 10),
+      Number.parseInt(match[2]!, 10) - 1,
+      Number.parseInt(match[3]!, 10),
+    ),
+  );
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 // US1 (T029): description + createdAt. US2 (T039): accessible completion
-// toggle (checkbox + label) and the "completed" visual style when
-// `completed === true` per FR-008. US3 (T056) adds the delete control.
-// US4 (T049) renders dueDate and opens a DueDateField for inline edit.
+// toggle + "completed" visual style per FR-008. US4 (T049): render the
+// dueDate (when set) and an inline edit affordance that opens a
+// DueDateField for change/clear. US3 (T056) adds the delete control.
 export function TodoItem({
   todo,
   onToggleComplete,
+  onSetDueDate,
   disabled,
 }: TodoItemProps): JSX.Element {
   const toggleId = useId();
+  const dueDateId = `${toggleId}-due-date`;
+  const [editing, setEditing] = useState(false);
   const created = new Date(todo.createdAt);
   const createdDisplay = Number.isNaN(created.getTime())
     ? todo.createdAt
@@ -30,6 +58,18 @@ export function TodoItem({
     if (onToggleComplete === undefined) return;
     void onToggleComplete(todo.id, event.target.checked);
   }
+
+  async function handleDueDateChange(next: string | null): Promise<void> {
+    if (onSetDueDate === undefined) return;
+    if (next === todo.dueDate) {
+      setEditing(false);
+      return;
+    }
+    await onSetDueDate(todo.id, next);
+    setEditing(false);
+  }
+
+  const canEditDueDate = onSetDueDate !== undefined && disabled !== true;
 
   return (
     <li className={className} data-testid="todo-item">
@@ -51,13 +91,45 @@ export function TodoItem({
           {todo.description}
         </label>
       </div>
-      <time
-        className="todo-item__created"
-        dateTime={todo.createdAt}
-        title={todo.createdAt}
-      >
-        {createdDisplay}
-      </time>
+      <div className="todo-item__meta">
+        <time
+          className="todo-item__created"
+          dateTime={todo.createdAt}
+          title={todo.createdAt}
+        >
+          {createdDisplay}
+        </time>
+        {editing && canEditDueDate ? (
+          <DueDateField
+            id={dueDateId}
+            label="Due date"
+            value={todo.dueDate}
+            onChange={(next) => void handleDueDateChange(next)}
+          />
+        ) : (
+          <div className="todo-item__due-date">
+            {todo.dueDate !== null ? (
+              <time
+                className="todo-item__due-date-value"
+                dateTime={todo.dueDate}
+              >
+                Due {formatDueDate(todo.dueDate)}
+              </time>
+            ) : (
+              <span className="todo-item__due-date-empty">No due date</span>
+            )}
+            {canEditDueDate ? (
+              <button
+                type="button"
+                className="todo-item__due-date-edit"
+                onClick={() => setEditing(true)}
+              >
+                {todo.dueDate !== null ? "Change" : "Set due date"}
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
     </li>
   );
 }

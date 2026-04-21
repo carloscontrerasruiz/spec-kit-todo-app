@@ -3,6 +3,7 @@ import {
   ApiError,
   create as apiCreate,
   list as apiList,
+  setDueDate as apiSetDueDate,
   toggle as apiToggle,
   type Todo,
 } from "../api/todos";
@@ -17,8 +18,9 @@ export interface UseTodosState {
 
 export interface UseTodosResult extends UseTodosState {
   refetch: () => Promise<void>;
-  create: (description: string) => Promise<void>;
+  create: (description: string, dueDate?: string | null) => Promise<void>;
   toggleComplete: (id: string, completed: boolean) => Promise<void>;
+  setDueDate: (id: string, dueDate: string | null) => Promise<void>;
 }
 
 function toApiError(err: unknown): ApiError {
@@ -86,7 +88,7 @@ export function useTodos(): UseTodosResult {
   }, [safeSet]);
 
   const create = useCallback(
-    async (description: string) => {
+    async (description: string, dueDate: string | null = null) => {
       const trimmed = description.trim();
       if (trimmed.length === 0) return;
 
@@ -96,7 +98,7 @@ export function useTodos(): UseTodosResult {
         description: trimmed,
         completed: false,
         createdAt: new Date().toISOString(),
-        dueDate: null,
+        dueDate,
       };
 
       safeSet((prev) => ({
@@ -106,7 +108,7 @@ export function useTodos(): UseTodosResult {
       }));
 
       try {
-        const created = await apiCreate({ description: trimmed });
+        const created = await apiCreate({ description: trimmed, dueDate });
         safeSet((prev) => ({
           todos: prev.todos.map((t) => (t.id === tempId ? created : t)),
           status: "ready",
@@ -168,6 +170,45 @@ export function useTodos(): UseTodosResult {
     [safeSet],
   );
 
+  // T051 (US4): optimistically swap the dueDate on the target row, then
+  // reconcile with the server echo on success and roll back on non-2xx
+  // per FR-014. Accepts a YYYY-MM-DD string to set a date or `null` to
+  // clear one; VALIDATION_ERROR messages (malformed / non-existent day)
+  // surface through state.error per FR-024.
+  const setDueDate = useCallback(
+    async (id: string, dueDate: string | null) => {
+      const target = stateRef.current.todos.find((t) => t.id === id);
+      if (target === undefined) return;
+      const previous = target.dueDate;
+
+      safeSet((prev) => ({
+        todos: prev.todos.map((t) => (t.id === id ? { ...t, dueDate } : t)),
+        status: "ready",
+        error: null,
+      }));
+
+      try {
+        const updated = await apiSetDueDate(id, dueDate);
+        safeSet((prev) => ({
+          todos: prev.todos.map((t) => (t.id === id ? updated : t)),
+          status: "ready",
+          error: null,
+        }));
+      } catch (err) {
+        const apiError = toApiError(err);
+        safeSet((prev) => ({
+          todos: prev.todos.map((t) =>
+            t.id === id ? { ...t, dueDate: previous } : t,
+          ),
+          status: prev.status === "error" ? "error" : "ready",
+          error: apiError,
+        }));
+        throw apiError;
+      }
+    },
+    [safeSet],
+  );
+
   useEffect(() => {
     void refetch();
   }, [refetch]);
@@ -179,5 +220,6 @@ export function useTodos(): UseTodosResult {
     refetch,
     create,
     toggleComplete,
+    setDueDate,
   };
 }
