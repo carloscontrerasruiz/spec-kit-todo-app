@@ -105,6 +105,33 @@ const todosRoutes: FastifyPluginAsync<TodosRouteOptions> = async (
     },
   );
 
+  app.delete<{ Params: TodoIdParams }>(
+    "/:id",
+    {
+      schema: {
+        params: {
+          type: "object",
+          additionalProperties: false,
+          required: ["id"],
+          properties: {
+            id: { type: "string", format: "uuid" },
+          },
+        },
+        response: {
+          204: { type: "null" },
+          400: { $ref: "Error#" },
+          404: { $ref: "Error#" },
+          500: { $ref: "Error#" },
+        },
+      },
+    },
+    async (req, reply) => {
+      await repository.remove(req.params.id);
+      reply.code(204);
+      return null;
+    },
+  );
+
   app.patch<{ Body: UpdateTodoBody; Params: TodoIdParams }>(
     "/:id",
     {

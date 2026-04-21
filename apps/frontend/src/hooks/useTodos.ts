@@ -3,6 +3,7 @@ import {
   ApiError,
   create as apiCreate,
   list as apiList,
+  remove as apiRemove,
   setDueDate as apiSetDueDate,
   toggle as apiToggle,
   type Todo,
@@ -21,6 +22,7 @@ export interface UseTodosResult extends UseTodosState {
   create: (description: string, dueDate?: string | null) => Promise<void>;
   toggleComplete: (id: string, completed: boolean) => Promise<void>;
   setDueDate: (id: string, dueDate: string | null) => Promise<void>;
+  remove: (id: string) => Promise<void>;
 }
 
 function toApiError(err: unknown): ApiError {
@@ -209,6 +211,47 @@ export function useTodos(): UseTodosResult {
     [safeSet],
   );
 
+  // T058 (US3): optimistic delete + rollback per FR-014. The target row
+  // is removed from state synchronously so the UI updates without waiting
+  // for the server round-trip. On non-2xx we restore the row at its
+  // original index (preserving list order) and surface the ApiError.
+  // When the optimistic list becomes empty, App.tsx's ready branch falls
+  // through to EmptyState per US3 scenario 2.
+  const remove = useCallback(
+    async (id: string) => {
+      const currentTodos = stateRef.current.todos;
+      const index = currentTodos.findIndex((t) => t.id === id);
+      if (index === -1) return;
+      const previous = currentTodos[index]!;
+
+      safeSet((prev) => ({
+        todos: prev.todos.filter((t) => t.id !== id),
+        status: "ready",
+        error: null,
+      }));
+
+      try {
+        await apiRemove(id);
+      } catch (err) {
+        const apiError = toApiError(err);
+        safeSet((prev) => {
+          // Re-insert at the original index when possible; fall back to
+          // append if the list has since shifted.
+          const next = [...prev.todos];
+          const insertAt = Math.min(index, next.length);
+          next.splice(insertAt, 0, previous);
+          return {
+            todos: next,
+            status: prev.status === "error" ? "error" : "ready",
+            error: apiError,
+          };
+        });
+        throw apiError;
+      }
+    },
+    [safeSet],
+  );
+
   useEffect(() => {
     void refetch();
   }, [refetch]);
@@ -221,5 +264,6 @@ export function useTodos(): UseTodosResult {
     create,
     toggleComplete,
     setDueDate,
+    remove,
   };
 }

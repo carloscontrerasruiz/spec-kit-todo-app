@@ -156,12 +156,14 @@ export function createTodoRepository(pool: pg.Pool): TodoRepository {
       return rowToTodo(rows[0]);
     },
 
-    async remove(_id: string) {
-      void _id;
-      throw new AppError(
-        "INTERNAL_ERROR",
-        "repository.remove not implemented yet (US3 / T054)",
+    async remove(id: string) {
+      const result = await pool.query(
+        `DELETE FROM todos WHERE id = $1`,
+        [id],
       );
+      if (result.rowCount === 0) {
+        throw new AppError("NOT_FOUND", "todo not found");
+      }
     },
   };
 }

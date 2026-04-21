@@ -166,16 +166,16 @@ Monorepo with npm workspaces (`plan.md` §Project Structure):
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T053 [P] [US3] Extend `apps/backend/test/todos.routes.test.ts` with `DELETE /api/v1/todos/:id` cases: existing id → `204` with no body; subsequent `GET` returns the list without it; unknown id → `404 NOT_FOUND`
+- [X] T053 [P] [US3] Extend `apps/backend/test/todos.routes.test.ts` with `DELETE /api/v1/todos/:id` cases: existing id → `204` with no body; subsequent `GET` returns the list without it; unknown id → `404 NOT_FOUND`
 
 ### Implementation for User Story 3
 
-- [ ] T054 [US3] Implement `remove(id)` in `apps/backend/src/todos/repository.ts` with parameterized `DELETE FROM todos WHERE id = $1` and throw `AppError(NOT_FOUND)` when `rowCount === 0` per FR-009 / FR-017
-- [ ] T055 [US3] Implement `DELETE /api/v1/todos/:id` in `apps/backend/src/todos/routes.ts` returning `204` (no body)
-- [ ] T056 [P] [US3] Update `apps/frontend/src/components/TodoItem.tsx` to add an accessible delete control (button with `aria-label`); no confirmation dialog per `spec.md` §Assumptions
-- [ ] T057 [P] [US3] Add `remove(id): Promise<void>` to `apps/frontend/src/api/todos.ts` issuing `DELETE /api/v1/todos/:id`
-- [ ] T058 [US3] Add `remove(id)` to `apps/frontend/src/hooks/useTodos.ts` performing optimistic removal + rollback on non-2xx per FR-014; when the optimistic list becomes empty, the `ready` branch in `App.tsx` automatically falls through to `EmptyState` per Story 3 scenario 2
-- [ ] T059 [US3] Extend `apps/frontend/test/useTodos.test.ts` with (a) optimistic-delete success (list shrinks; on-last-delete the list is empty so App renders EmptyState), and (b) optimistic-delete rollback on 500 (deleted todo reappears + error surfaced)
+- [X] T054 [US3] Implement `remove(id)` in `apps/backend/src/todos/repository.ts` with parameterized `DELETE FROM todos WHERE id = $1` and throw `AppError(NOT_FOUND)` when `rowCount === 0` per FR-009 / FR-017
+- [X] T055 [US3] Implement `DELETE /api/v1/todos/:id` in `apps/backend/src/todos/routes.ts` returning `204` (no body)
+- [X] T056 [P] [US3] Update `apps/frontend/src/components/TodoItem.tsx` to add an accessible delete control (button with `aria-label`); no confirmation dialog per `spec.md` §Assumptions
+- [X] T057 [P] [US3] Add `remove(id): Promise<void>` to `apps/frontend/src/api/todos.ts` issuing `DELETE /api/v1/todos/:id`
+- [X] T058 [US3] Add `remove(id)` to `apps/frontend/src/hooks/useTodos.ts` performing optimistic removal + rollback on non-2xx per FR-014; when the optimistic list becomes empty, the `ready` branch in `App.tsx` automatically falls through to `EmptyState` per Story 3 scenario 2
+- [X] T059 [US3] Extend `apps/frontend/test/useTodos.test.ts` with (a) optimistic-delete success (list shrinks; on-last-delete the list is empty so App renders EmptyState), and (b) optimistic-delete rollback on 500 (deleted todo reappears + error surfaced)
 
 **Checkpoint**: All four user stories are independently functional. The v1 feature set from `spec.md` is fully delivered.
 

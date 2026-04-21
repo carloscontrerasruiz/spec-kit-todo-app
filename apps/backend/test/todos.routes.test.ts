@@ -479,3 +479,77 @@ describe("Todos routes — dueDate (US4)", () => {
     expect(body.error.details?.field).toBe("dueDate");
   });
 });
+
+// T053 (US3): contract tests for DELETE /api/v1/todos/:id. Verifies:
+//   - existing id → 204 No Content with an empty body
+//   - the deleted row is absent from a subsequent GET /api/v1/todos
+//   - unknown id → 404 NOT_FOUND with the structured error envelope
+describe("DELETE /api/v1/todos/:id", () => {
+  let app: FastifyInstance;
+
+  const seedTodo: Todo = {
+    id: "00000000-0000-4000-8000-0000000000d1",
+    description: "Delete me",
+    completed: false,
+    createdAt: "2026-04-21T10:00:00.000Z",
+    dueDate: null,
+  };
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("returns 204 with no body for an existing id", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/todos/${seedTodo.id}`,
+    });
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
+  });
+
+  it("removes the row so a subsequent GET returns the list without it", async () => {
+    const other: Todo = {
+      id: "00000000-0000-4000-8000-0000000000d2",
+      description: "Keep me",
+      completed: false,
+      createdAt: "2026-04-21T09:00:00.000Z",
+      dueDate: null,
+    };
+    app = await build(createFakeRepo({ seed: [seedTodo, other] }));
+
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/todos/${seedTodo.id}`,
+    });
+    expect(del.statusCode).toBe(204);
+
+    const list = await app.inject({ method: "GET", url: "/api/v1/todos" });
+    expect(list.statusCode).toBe(200);
+    const rows = list.json() as Todo[];
+    expect(rows.map((t) => t.id)).toEqual([other.id]);
+  });
+
+  it("returns 404 NOT_FOUND for an unknown id", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/todos/00000000-0000-4000-8000-0000000000ff",
+    });
+    expect(res.statusCode).toBe(404);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("rejects a non-UUID id with 400 VALIDATION_ERROR (param format)", async () => {
+    app = await build(createFakeRepo({ seed: [seedTodo] }));
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/todos/not-a-uuid",
+    });
+    expect(res.statusCode).toBe(400);
+    const body = res.json() as { error: { code: string } };
+    expect(body.error.code).toBe("VALIDATION_ERROR");
+  });
+});

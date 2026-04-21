@@ -14,6 +14,7 @@ export function App(): JSX.Element {
     create,
     toggleComplete,
     setDueDate,
+    remove,
   } = useTodos();
 
   // TodoInput is rendered in every ready/empty branch so users can add a
@@ -55,6 +56,15 @@ export function App(): JSX.Element {
     }
   }
 
+  async function handleDelete(id: string): Promise<void> {
+    try {
+      await remove(id);
+    } catch {
+      // useTodos re-inserts the row and surfaces the ApiError via
+      // state.error; swallow here so button onClick stays clean.
+    }
+  }
+
   let body: JSX.Element;
   if (status === "loading" || status === "idle") {
     body = <LoadingState />;
@@ -76,6 +86,7 @@ export function App(): JSX.Element {
             todos={todos}
             onToggleComplete={handleToggleComplete}
             onSetDueDate={handleSetDueDate}
+            onDelete={handleDelete}
           />
         )}
       </>

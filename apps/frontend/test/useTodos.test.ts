@@ -329,4 +329,76 @@ describe("useTodos", () => {
     expect(result.current.error?.code).toBe("VALIDATION_ERROR");
     expect(result.current.error?.details?.field).toBe("dueDate");
   });
+
+  // T059 (US3): optimistic-delete flows cover (a) success where the list
+  // shrinks (and on deleting the last todo the list is empty so App.tsx
+  // will render EmptyState), and (b) rollback on 500 where the removed
+  // todo reappears and the error is surfaced via state.error per FR-014.
+
+  it("optimistic remove: drops the row and issues DELETE; empties the list when it was the last one", async () => {
+    const initial = seeded();
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.remove(initial[0]!.id);
+    });
+
+    expect(result.current.todos).toEqual([]);
+    expect(result.current.error).toBeNull();
+
+    const deleteCall = fetchMock.mock.calls[1]!;
+    const deleteInit = deleteCall[1] as RequestInit;
+    expect(deleteInit.method).toBe("DELETE");
+    expect(deleteCall[0]).toMatch(
+      new RegExp(`/todos/${initial[0]!.id}$`),
+    );
+  });
+
+  it("optimistic remove: rolls back on 500 so the deleted todo reappears and error surfaces", async () => {
+    const initial: Todo[] = [
+      {
+        id: "00000000-0000-4000-8000-0000000000e1",
+        description: "Keep",
+        completed: false,
+        createdAt: "2026-04-21T09:00:00.000Z",
+        dueDate: null,
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000e2",
+        description: "Try to delete",
+        completed: false,
+        createdAt: "2026-04-21T10:00:00.000Z",
+        dueDate: null,
+      },
+    ];
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, initial));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(500, {
+        error: { code: "INTERNAL_ERROR", message: "boom" },
+      }),
+    );
+
+    const { result } = renderHook(() => useTodos());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.todos).toHaveLength(2);
+
+    await act(async () => {
+      await expect(
+        result.current.remove(initial[1]!.id),
+      ).rejects.toMatchObject({ code: "INTERNAL_ERROR" });
+    });
+
+    // Post-rollback, both todos are present and order is preserved.
+    expect(result.current.todos.map((t) => t.id)).toEqual([
+      initial[0]!.id,
+      initial[1]!.id,
+    ]);
+    expect(result.current.error?.code).toBe("INTERNAL_ERROR");
+    expect(result.current.error?.message).toBe("boom");
+  });
 });

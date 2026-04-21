@@ -6,6 +6,7 @@ export interface TodoItemProps {
   todo: Todo;
   onToggleComplete?: (id: string, completed: boolean) => void | Promise<void>;
   onSetDueDate?: (id: string, dueDate: string | null) => void | Promise<void>;
+  onDelete?: (id: string) => void | Promise<void>;
   disabled?: boolean;
 }
 
@@ -35,11 +36,13 @@ function formatDueDate(value: string): string {
 // US1 (T029): description + createdAt. US2 (T039): accessible completion
 // toggle + "completed" visual style per FR-008. US4 (T049): render the
 // dueDate (when set) and an inline edit affordance that opens a
-// DueDateField for change/clear. US3 (T056) adds the delete control.
+// DueDateField for change/clear. US3 (T056) adds the delete control
+// (no confirmation dialog per spec.md §Assumptions).
 export function TodoItem({
   todo,
   onToggleComplete,
   onSetDueDate,
+  onDelete,
   disabled,
 }: TodoItemProps): JSX.Element {
   const toggleId = useId();
@@ -70,6 +73,12 @@ export function TodoItem({
   }
 
   const canEditDueDate = onSetDueDate !== undefined && disabled !== true;
+  const canDelete = onDelete !== undefined && disabled !== true;
+
+  function handleDelete(): void {
+    if (onDelete === undefined) return;
+    void onDelete(todo.id);
+  }
 
   return (
     <li className={className} data-testid="todo-item">
@@ -90,6 +99,16 @@ export function TodoItem({
         >
           {todo.description}
         </label>
+        {canDelete ? (
+          <button
+            type="button"
+            className="todo-item__delete"
+            aria-label={`Delete todo: ${todo.description}`}
+            onClick={handleDelete}
+          >
+            Delete
+          </button>
+        ) : null}
       </div>
       <div className="todo-item__meta">
         <time

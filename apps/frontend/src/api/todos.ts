@@ -142,3 +142,13 @@ export async function setDueDate(
     body: JSON.stringify({ dueDate }),
   });
 }
+
+// T057 (US3): DELETE /api/v1/todos/:id. Server responds 204 with no body;
+// the shared request<T>() helper returns undefined on 204 so the caller
+// gets a clean void promise. Errors (404 / 500 / network) flow through
+// the same ApiError channel as every other endpoint.
+export async function remove(id: string): Promise<void> {
+  await request<void>(`/todos/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
