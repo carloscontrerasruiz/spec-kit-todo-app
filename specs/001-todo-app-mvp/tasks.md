@@ -33,11 +33,11 @@ Monorepo with npm workspaces (`plan.md` §Project Structure):
 
 **Purpose**: Monorepo skeleton — workspaces, TS config, env template, app scaffolds. No runtime behavior yet.
 
-- [ ] T001 Create monorepo root files: `package.json` (with `"workspaces": ["apps/*"]`), `tsconfig.base.json` (shared strict TS compiler options), `.gitignore`, `.dockerignore`, and `README.md` pointing to `specs/001-todo-app-mvp/quickstart.md`
-- [ ] T002 [P] Scaffold backend workspace at `apps/backend/` with `package.json` (deps: `fastify`, `@fastify/cors`, `pg`; devDeps: `typescript`, `tsx`, `vitest`, `@types/node`, `@types/pg`), `tsconfig.json` extending `../../tsconfig.base.json`, and empty source tree (`apps/backend/src/`, `apps/backend/src/db/`, `apps/backend/src/todos/`, `apps/backend/test/`)
-- [ ] T003 [P] Scaffold frontend workspace at `apps/frontend/` (Vite + React + TS): `package.json` (deps: `react`, `react-dom`; devDeps: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `@testing-library/react`, `jsdom`), `tsconfig.json` extending `../../tsconfig.base.json`, `vite.config.ts` with dev-server `/api` proxy to `http://localhost:3000` and `server.port=5173`, `index.html`, and empty `apps/frontend/src/` and `apps/frontend/test/` folders
-- [ ] T004 [P] Wire root `package.json` orchestration scripts (`dev`, `build`, `test`, `docker:up`, `docker:down`) using npm workspaces so that `npm run test` fan-outs to both apps per `plan.md` §Project Structure
-- [ ] T005 [P] Author `.env.example` at repo root documenting `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`, `PORT`, `LOG_LEVEL`, `CORS_ORIGIN`, `VITE_API_BASE_URL` per `specs/001-todo-app-mvp/quickstart.md` §Environment Variables
+- [X] T001 Create monorepo root files: `package.json` (with `"workspaces": ["apps/*"]`), `tsconfig.base.json` (shared strict TS compiler options), `.gitignore`, `.dockerignore`, and `README.md` pointing to `specs/001-todo-app-mvp/quickstart.md`
+- [X] T002 [P] Scaffold backend workspace at `apps/backend/` with `package.json` (deps: `fastify`, `@fastify/cors`, `pg`; devDeps: `typescript`, `tsx`, `vitest`, `@types/node`, `@types/pg`), `tsconfig.json` extending `../../tsconfig.base.json`, and empty source tree (`apps/backend/src/`, `apps/backend/src/db/`, `apps/backend/src/todos/`, `apps/backend/test/`)
+- [X] T003 [P] Scaffold frontend workspace at `apps/frontend/` (Vite + React + TS): `package.json` (deps: `react`, `react-dom`; devDeps: `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `@testing-library/react`, `jsdom`), `tsconfig.json` extending `../../tsconfig.base.json`, `vite.config.ts` with dev-server `/api` proxy to `http://localhost:3000` and `server.port=5173`, `index.html`, and empty `apps/frontend/src/` and `apps/frontend/test/` folders
+- [X] T004 [P] Wire root `package.json` orchestration scripts (`dev`, `build`, `test`, `docker:up`, `docker:down`) using npm workspaces so that `npm run test` fan-outs to both apps per `plan.md` §Project Structure
+- [X] T005 [P] Author `.env.example` at repo root documenting `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`, `PORT`, `LOG_LEVEL`, `CORS_ORIGIN`, `VITE_API_BASE_URL` per `specs/001-todo-app-mvp/quickstart.md` §Environment Variables
 
 ---
 
