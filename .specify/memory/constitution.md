@@ -1,50 +1,202 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+==================
+Version change: 0.0.0 (raw template) → 1.0.0 (initial ratification)
+Bump rationale: MAJOR — first concrete ratification of the Todo App constitution
+from the placeholder template. Establishes the five governing principles, tech
+standards, and workflow gates for the project.
+
+Modified principles:
+  - [PRINCIPLE_1_NAME] → I. Simplicity & Minimalism (YAGNI)
+  - [PRINCIPLE_2_NAME] → II. User-Centric Responsiveness
+  - [PRINCIPLE_3_NAME] → III. Clear & Stable API Contracts
+  - [PRINCIPLE_4_NAME] → IV. Data Durability & Consistency
+  - [PRINCIPLE_5_NAME] → V. Maintainability & Forward Compatibility
+
+Added sections:
+  - Technical Standards (replaces [SECTION_2_NAME])
+  - Development Workflow & Quality Gates (replaces [SECTION_3_NAME])
+  - Governance (populated)
+
+Removed sections:
+  - None (all template placeholders were resolved)
+
+Templates requiring updates:
+  - ✅ .specify/templates/plan-template.md — reviewed; "Constitution Check" gate
+       remains generic and aligns with principles I–V (no structural edits
+       required; downstream plans must cite principles by name).
+  - ✅ .specify/templates/spec-template.md — reviewed; already includes
+       Success Criteria and Assumptions sections aligned with Principle II
+       (user-centric outcomes) and Principle I (scope discipline).
+  - ✅ .specify/templates/tasks-template.md — reviewed; task organization by
+       user story is compatible with Principle I (MVP first) and Principle V
+       (incremental, independently testable slices).
+  - ✅ .cursor/rules/specify-rules.mdc — no changes required (generic guidance).
+
+Follow-up TODOs:
+  - None. All placeholders resolved.
+-->
+
+# Todo App Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Simplicity & Minimalism (YAGNI)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+The product MUST deliver only the features explicitly scoped for the current
+version. For v1 this means: create, view, complete, and delete personal todo
+items — nothing more. Advanced capabilities (multi-user accounts,
+authentication, collaboration, prioritization, deadlines, reminders,
+notifications, tags, search) MUST NOT be introduced into v1 even when they
+appear "easy to add". Every proposed feature, dependency, or abstraction MUST
+be justified against current user-visible value; speculative flexibility is
+rejected.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**Rationale**: The PRD explicitly defines success as a clean, reliable core
+experience. Scope discipline is the single strongest lever for shipping a
+polished product and keeping the codebase understandable.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. User-Centric Responsiveness
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+User-facing interactions MUST feel instantaneous under normal conditions. The
+UI MUST reflect user actions (add, complete, delete) without waiting on a
+full round-trip when safe to do so (e.g., optimistic updates with rollback on
+failure). Completed todos MUST be visually distinct from active ones. The
+interface MUST work on both desktop and mobile viewports. Every screen MUST
+handle three states explicitly: **empty**, **loading**, and **error**, with
+messaging that tells the user what happened and what to do next. No
+onboarding, tutorials, or modal explanations are permitted — the interface
+MUST be self-evident.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+**Rationale**: The PRD treats perceived performance and UX clarity as
+first-class success criteria. Making these non-negotiable prevents them from
+being deprioritized during implementation trade-offs.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### III. Clear & Stable API Contracts
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+The backend MUST expose a small, well-defined HTTP API covering CRUD on todo
+items. Endpoints, request/response schemas, status codes, and error formats
+MUST be documented before or alongside implementation (contract-first). The
+API MUST use consistent resource semantics (e.g., REST-style verbs and
+predictable paths). Breaking changes to a shipped endpoint MUST be made via a
+new versioned path or a deprecation window — never silently. The contract is
+the boundary between frontend and backend and between v1 and any future
+evolution.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+**Rationale**: A stable, documented contract is what enables the frontend to
+stay fast and the backend to evolve independently. It is also the primary
+artifact that allows future additions (auth, multi-user) without rewriting
+the client.
+
+### IV. Data Durability & Consistency
+
+Todo data MUST persist reliably across page refreshes, server restarts, and
+user sessions. Every state-changing operation (create, update, delete) MUST
+either fully succeed server-side before being treated as durable, or be
+rolled back on the client with a visible error. The data model MUST enforce
+basic invariants (e.g., a todo has an id, a non-empty description, a boolean
+completion status, and a creation timestamp). Silent data loss is a release
+blocker.
+
+**Rationale**: The PRD calls out "stability across refreshes and sessions"
+as a success criterion. A todo app that loses tasks is not usable at any
+scope, regardless of feature count.
+
+### V. Maintainability & Forward Compatibility
+
+The codebase MUST be structured so that a new developer can locate, read,
+and safely modify any feature within a single session. Frontend, backend,
+and data layers MUST be separated cleanly; cross-layer leakage (e.g., the UI
+reaching into DB internals) is forbidden. Architecture decisions MUST NOT
+preclude future addition of authentication, multi-user support, or
+additional fields on a todo — but these capabilities MUST NOT be scaffolded
+speculatively in v1. Code SHOULD prefer clarity over cleverness; obvious,
+boring solutions are preferred.
+
+**Rationale**: The PRD requires that the system be "easy to understand,
+deploy, and extend by future developers" while also remaining minimal.
+Principle V is how Principles I and III stay compatible long-term.
+
+## Technical Standards
+
+- **Architecture**: Full-stack application with a clearly separated frontend
+  and backend, communicating exclusively through the documented HTTP API.
+  Direct database access from the frontend is forbidden.
+- **Data model (v1)**: A todo item has at minimum `id`, `description`
+  (non-empty string), `completed` (boolean), and `createdAt` (timestamp).
+  Additional fields MUST NOT be introduced without an accompanying
+  user-facing requirement.
+- **Persistence**: A durable store (file-backed, SQLite, or equivalent RDBMS)
+  MUST be used. In-memory-only storage is not acceptable for any environment
+  a user can reach, including demos.
+- **Error handling**: The backend MUST return structured error responses
+  with an HTTP status code and a machine-readable error body. The frontend
+  MUST surface user-actionable messages and MUST NOT crash, blank-screen, or
+  silently swallow failures.
+- **Performance budget**: Core interactions (add, toggle complete, delete)
+  MUST feel sub-100ms to the user on a typical broadband connection.
+  Initial list load SHOULD complete within 1 second for up to at least a
+  few hundred todos.
+- **Responsiveness**: The UI MUST remain functional and readable at viewport
+  widths from 320px (small phone) through desktop.
+- **Dependencies**: New runtime dependencies MUST be justified against
+  Principle I. Prefer the platform and standard library first.
+- **Deployment**: The application MUST be runnable locally via a single
+  documented command (e.g., `make dev`, `npm run dev`, or equivalent) and
+  deployable as a small number of artifacts.
+
+## Development Workflow & Quality Gates
+
+- **Spec-first**: All features flow through the Spec Kit workflow
+  (`/speckit.specify` → `/speckit.plan` → `/speckit.tasks` →
+  `/speckit.implement`). Ad-hoc implementation without a spec is not
+  permitted for user-visible behavior.
+- **Constitution Check gate**: Every plan.md MUST include an explicit
+  Constitution Check that names any principle at risk and the justification
+  or mitigation. Unjustified violations block the plan.
+- **Review gate**: Changes touching the public API, data model, or error
+  contract MUST be reviewed against Principles III and IV before merge.
+- **Testing posture**: Automated tests are encouraged but not mandated for
+  v1. When tests exist, they MUST cover (a) happy-path CRUD on the API and
+  (b) the three UI states (empty, loading, error) for the todo list screen.
+- **Scope control**: Any PR introducing features not present in the current
+  spec.md MUST be either scoped down or deferred to a future iteration — no
+  stealth features.
+- **Observability**: The backend SHOULD log request method, path, status
+  code, and latency at minimum. Verbose or structured logging is encouraged
+  but MUST NOT leak user data.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes informal conventions and personal preference.
+Any practice, pattern, or dependency that conflicts with a principle MUST
+either be changed or trigger an amendment with explicit justification.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Amendment procedure**:
+
+1. Propose the change as an edit to `.specify/memory/constitution.md` with
+   a Sync Impact Report describing version bump, modified principles, and
+   affected templates.
+2. Verify and update dependent artifacts: `plan-template.md`,
+   `spec-template.md`, `tasks-template.md`, and any runtime guidance docs.
+3. Record the new version, ratification date (unchanged), and last-amended
+   date (today).
+
+**Versioning policy** (semantic):
+
+- **MAJOR**: Removal or backward-incompatible redefinition of a principle
+  or governance rule.
+- **MINOR**: Addition of a new principle, section, or materially expanded
+  guidance.
+- **PATCH**: Clarifications, wording, or typo fixes with no semantic change.
+
+**Compliance review**: At the start of every feature plan, the author MUST
+re-read the Core Principles and declare compliance in the plan's
+Constitution Check section. At PR time, reviewers MUST verify the
+declaration is accurate.
+
+Runtime development guidance (tooling, shortcuts, agent instructions) lives
+in `.cursor/rules/specify-rules.mdc` and related rule files; those files
+MUST NOT contradict this constitution.
+
+**Version**: 1.0.0 | **Ratified**: 2026-04-21 | **Last Amended**: 2026-04-21
