@@ -41,11 +41,11 @@ Then open <http://localhost:8080>. Stop with `Ctrl+C`, or remove everything
 
 ### Service map
 
-| Service  | Host port | Purpose                                          |
-|----------|-----------|--------------------------------------------------|
-| db       | 5432      | PostgreSQL 16, persistent volume `pgdata`        |
-| backend  | 3000      | Fastify API at `/api/v1/*`                       |
-| frontend | 8080      | Nginx-served SPA; proxies `/api/*` to backend    |
+| Service  | Host port | Purpose                                       |
+| -------- | --------- | --------------------------------------------- |
+| db       | 5432      | PostgreSQL 16, persistent volume `pgdata`     |
+| backend  | 3000      | Fastify API at `/api/v1/*`                    |
+| frontend | 8080      | Nginx-served SPA; proxies `/api/*` to backend |
 
 ## Hybrid dev loop
 
@@ -110,16 +110,16 @@ codes `VALIDATION_ERROR | NOT_FOUND | INTERNAL_ERROR`.
 
 Run from the repo root; they fan out across `apps/*` via npm workspaces:
 
-| Command                        | What it does                                                     |
-|--------------------------------|------------------------------------------------------------------|
-| `npm run dev`                  | Start DB in Docker, then run backend + frontend dev servers      |
-| `npm run dev:db` / `dev:db:down` | Start / stop just the Postgres container                       |
-| `npm run build`                | Build both apps for production                                   |
-| `npm test`                     | Run Vitest suites in every app                                   |
-| `npm run lint`                 | Lint every workspace (if configured)                             |
-| `npm run docker:up`            | `docker compose up --build`                                      |
-| `npm run docker:down`          | `docker compose down`                                            |
-| `npm run docker:down:volumes`  | `docker compose down -v` (wipes `pgdata`)                        |
+| Command                          | What it does                                                |
+| -------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                    | Start DB in Docker, then run backend + frontend dev servers |
+| `npm run dev:db` / `dev:db:down` | Start / stop just the Postgres container                    |
+| `npm run build`                  | Build both apps for production                              |
+| `npm test`                       | Run Vitest suites in every app                              |
+| `npm run lint`                   | Lint every workspace (if configured)                        |
+| `npm run docker:up`              | `docker compose up --build`                                 |
+| `npm run docker:down`            | `docker compose down`                                       |
+| `npm run docker:down:volumes`    | `docker compose down -v` (wipes `pgdata`)                   |
 
 ## Documentation
 
@@ -137,3 +137,19 @@ The full design, API, data model, and verification walkthrough live under
 If something in the one-command start doesn't work, start at
 [`quickstart.md`](./specs/001-todo-app-mvp/quickstart.md#common-issues) —
 Common issues covers port conflicts, bootstrap failures, and CORS in dev.
+
+### Screenshots Module 1
+
+Tests Before Change
+![Before Change](docs/modulo1/BCTests.png)
+
+Testing tasks created
+![Tasks Created](docs/modulo1/TasksCreated.png)
+
+Tests After Change
+![Tasks Created](docs/modulo1/ACTests.png)
+
+App after change
+![Tasks Created](docs/modulo1/AllTasks.png)
+![Tasks Created](docs/modulo1/PendingTasks.png)
+![Tasks Created](docs/modulo1/NoTasks.png)
