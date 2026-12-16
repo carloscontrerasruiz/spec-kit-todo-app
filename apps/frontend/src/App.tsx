@@ -1,11 +1,15 @@
+import { useState } from "react";
+import type { Todo } from "./api/todos";
 import { EmptyState } from "./components/EmptyState";
 import { ErrorState } from "./components/ErrorState";
 import { LoadingState } from "./components/LoadingState";
 import { TodoInput } from "./components/TodoInput";
 import { TodoList } from "./components/TodoList";
+import { TaskStatusFilter, type TaskStatus } from "./components/TaskStatusFilter";
 import { useTodos } from "./hooks/useTodos";
 
 export function App(): JSX.Element {
+  const [taskStatus, setTaskStatus] = useState<TaskStatus>("all");
   const {
     todos,
     status,
@@ -17,6 +21,12 @@ export function App(): JSX.Element {
     remove,
     clearError,
   } = useTodos();
+
+  const visibleTodos: Todo[] = todos.filter((todo) => {
+    if (taskStatus === "pending") return todo.completed === false;
+    if (taskStatus === "completed") return todo.completed === true;
+    return true;
+  });
 
   // TodoInput is rendered in every ready/empty branch so users can add a
   // todo whether or not the list is populated. The loading/error branches
@@ -90,9 +100,13 @@ export function App(): JSX.Element {
         ) : null}
         {todos.length === 0 ? (
           <EmptyState />
+        ) : visibleTodos.length === 0 ? (
+          <p className="app__no-filter-results" role="status">
+            No hay tareas para este estado
+          </p>
         ) : (
           <TodoList
-            todos={todos}
+            todos={visibleTodos}
             onToggleComplete={handleToggleComplete}
             onSetDueDate={handleSetDueDate}
             onDelete={handleDelete}
@@ -107,7 +121,12 @@ export function App(): JSX.Element {
       <header className="app__header">
         <h1 className="app__title">Todos</h1>
       </header>
-      <section className="app__body">{body}</section>
+      <section className="app__body">
+        {status !== "loading" && status !== "idle" && todos.length > 0 ? (
+          <TaskStatusFilter value={taskStatus} onChange={setTaskStatus} />
+        ) : null}
+        {body}
+      </section>
     </main>
   );
 }
