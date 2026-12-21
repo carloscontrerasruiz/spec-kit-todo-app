@@ -1,0 +1,135 @@
+openapi: 3.1.0
+info:
+  title: Extensión del contrato de Todo App API para filtrar por estado
+  version: 1.1.0
+  description: |
+    Propuesta aditiva para la operación existente GET /api/v1/todos.
+    Este documento describe únicamente el listado filtrado; no modifica
+    specs/001-todo-app-mvp/contracts/openapi.yaml.
+servers:
+  - url: http://localhost:3000
+    description: Backend local de desarrollo
+paths:
+  /api/v1/todos:
+    get:
+      tags: [todos]
+      operationId: listTodos
+      summary: Listar tareas personales
+      description: |
+        Devuelve una lista de tareas personales ordenada por createdAt
+        descendente y, en caso de empate, por id descendente. Si status
+        se omite, devuelve todas las tareas, igual que la operación original.
+        Un estado válido sin coincidencias devuelve 200 con una lista vacía.
+        Satisface FR-001–FR-006 y FR-010.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: |
+            Filtro opcional por estado. pending devuelve tareas con
+            completed=false; completed devuelve tareas con completed=true.
+            Omite el parámetro para obtener todas. El valor all no se admite.
+          schema:
+            type: string
+            enum: [pending, completed]
+          examples:
+            pendientes:
+              summary: Solo tareas pendientes
+              value: pending
+            completadas:
+              summary: Solo tareas completadas
+              value: completed
+      responses:
+        "200":
+          description: Lista ordenada de tareas; puede estar vacía
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Todo"
+              examples:
+                sinCoincidencias:
+                  summary: Consulta válida sin tareas coincidentes
+                  value: []
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  schemas:
+    Todo:
+      type: object
+      additionalProperties: false
+      required: [id, description, completed, createdAt, dueDate]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único de la tarea existente
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Texto no vacío visible para la persona usuaria
+        completed:
+          type: boolean
+          description: Estado persistido de finalización
+        createdAt:
+          type: string
+          format: date-time
+          description: Fecha y hora de creación asignada por el servidor
+        dueDate:
+          type: [string, "null"]
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Fecha opcional existente, sin cambios en esta mejora
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, NOT_FOUND, INTERNAL_ERROR]
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+
+  responses:
+    ValidationError:
+      description: El valor de status no está admitido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            invalidStatus:
+              summary: Estado de filtro inválido
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: status must be pending or completed
+                  details:
+                    field: status
+    InternalError:
+      description: Error inesperado del servidor
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            internal:
+              summary: Fallo interno no esperado
+              value:
+                error:
+                  code: INTERNAL_ERROR
+                  message: something went wrong
