@@ -1,4 +1,16 @@
 {
-  "integration": "cursor-agent",
-  "version": "0.7.4.dev0"
+  "version": "1.5.1",
+  "integration_state_schema": 1,
+  "installed_integrations": [
+    "cursor-agent",
+    "codex"
+  ],
+  "integration_settings": {
+    "codex": {
+      "script": "ps",
+      "invoke_separator": "-"
+    }
+  },
+  "integration": "codex",
+  "default_integration": "codex"
 }
